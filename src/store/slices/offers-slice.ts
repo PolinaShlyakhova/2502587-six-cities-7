@@ -16,6 +16,8 @@ export type OffersState = {
   isOfferLoading: boolean;
   isOfferNotFound: boolean;
   currentOfferId: string | null;
+  favoriteOffers: Offer[];
+  isFavoritesLoading: boolean;
 };
 
 const defaultCity = CITIES.find((city) => city.name === 'Paris') || CITIES[0];
@@ -26,12 +28,13 @@ const initialState: OffersState = {
   sortType: 'popular',
   isOffersLoading: false,
   offersError: null,
-
   offerDetails: null,
   nearbyOffers: [],
   isOfferLoading: false,
   isOfferNotFound: false,
   currentOfferId: null,
+  favoriteOffers: [],
+  isFavoritesLoading: false,
 };
 
 export const fetchOffers = createAsyncThunk<Offer[], undefined, { extra: ExtraArgument; rejectValue: string }>(
@@ -70,6 +73,36 @@ export const fetchNearbyOffers = createAsyncThunk<Offer[], string, { extra: Extr
     const { api } = extra;
     const { data } = await api.get<Offer[]>(`/offers/${id}/nearby`);
     return data;
+  }
+);
+
+export const toggleFavorite = createAsyncThunk<
+  Offer,
+  { offerId: string; status: number },
+  { extra: ExtraArgument; rejectValue: string }
+>(
+  'offers/toggleFavorite',
+  async ({ offerId, status }, { extra, rejectWithValue }) => {
+    try {
+      const { api } = extra;
+      const { data } = await api.post<Offer>(`/favorite/${offerId}/${status}`);
+      return data;
+    } catch {
+      return rejectWithValue('Не удалось изменить статус избранного');
+    }
+  }
+);
+
+export const fetchFavorites = createAsyncThunk<Offer[], undefined, { extra: ExtraArgument; rejectValue: string }>(
+  'offers/fetchFavorites',
+  async (_, { extra, rejectWithValue }) => {
+    try {
+      const { api } = extra;
+      const { data } = await api.get<Offer[]>('/favorite');
+      return data;
+    } catch {
+      return rejectWithValue('Не удалось загрузить избранное.');
+    }
   }
 );
 
@@ -125,6 +158,40 @@ const offersSlice = createSlice({
       })
       .addCase(fetchNearbyOffers.fulfilled, (state, action) => {
         state.nearbyOffers = action.payload;
+      })
+      .addCase(toggleFavorite.fulfilled, (state, action) => {
+        const updatedOffer = action.payload;
+        const offerIndex = state.offers.findIndex((offer) => offer.id === updatedOffer.id);
+        if (offerIndex !== -1) {
+          state.offers[offerIndex] = updatedOffer;
+        }
+
+        const nearbyIndex = state.nearbyOffers.findIndex((offer) => offer.id === updatedOffer.id);
+        if (nearbyIndex !== -1) {
+          state.nearbyOffers[nearbyIndex] = updatedOffer;
+        }
+
+        if (state.offerDetails && state.offerDetails.id === updatedOffer.id) {
+          state.offerDetails.isFavorite = updatedOffer.isFavorite;
+        }
+
+        if (updatedOffer.isFavorite) {
+          if (!state.favoriteOffers.some((o) => o.id === updatedOffer.id)) {
+            state.favoriteOffers.push(updatedOffer);
+          }
+        } else {
+          state.favoriteOffers = state.favoriteOffers.filter((o) => o.id !== updatedOffer.id);
+        }
+      })
+      .addCase(fetchFavorites.pending, (state) => {
+        state.isFavoritesLoading = true;
+      })
+      .addCase(fetchFavorites.fulfilled, (state, action) => {
+        state.isFavoritesLoading = false;
+        state.favoriteOffers = action.payload;
+      })
+      .addCase(fetchFavorites.rejected, (state) => {
+        state.isFavoritesLoading = false;
       });
   },
 });

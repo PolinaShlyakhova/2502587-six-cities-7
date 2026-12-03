@@ -1,15 +1,22 @@
+import { useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import PlaceCard from '../place-card/place-card';
 import Header from '../header/header';
-import { useAppSelector } from '../../store/hooks';
+import { useAppSelector, useAppDispatch } from '../../store/hooks';
+import { fetchFavorites } from '../../store/slices/offers-slice';
+import Spinner from '../spinner/spinner';
 import { AppRoute } from '../../const';
 import type { Offer } from '../../types';
 
 function FavoritesPage() : JSX.Element {
-  const { offers } = useAppSelector((state) => state.offers);
-  const favoriteOffers: Offer[] = offers.filter((offer: Offer) => offer.isFavorite);
+  const dispatch = useAppDispatch();
 
-  const offersByCity = favoriteOffers.reduce<Record<string, Offer[]>>(
+  const { favoriteOffers, isFavoritesLoading } = useAppSelector((state) => state.offers);
+
+  useEffect(() => {
+    dispatch(fetchFavorites());
+  }, [dispatch]);
+  const offersByCity = useMemo(() => favoriteOffers.reduce<Record<string, Offer[]>>(
     (acc, offer) => {
       const city = offer.city.name;
       if (!acc[city]) {
@@ -19,7 +26,11 @@ function FavoritesPage() : JSX.Element {
       return acc;
     },
     {}
-  );
+  ), [favoriteOffers]);
+
+  if (isFavoritesLoading) {
+    return <Spinner />;
+  }
 
   return (
     <div className="page">
