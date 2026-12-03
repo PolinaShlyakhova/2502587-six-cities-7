@@ -4,6 +4,7 @@ import OffersList from '../offers-list/offers-list';
 import Map from '../map/map';
 import CitiesList from '../cities-list/cities-list';
 import SortingOptions from '../sorting-options/sorting-options';
+import EmptyPlaces from '../empty-places/empty-places';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
 import { changeCity, selectSortedOffers } from '../../store/slices/offers-slice';
 import { CITIES } from '../../const';
@@ -15,6 +16,7 @@ function MainPage(): JSX.Element {
   const { city } = useAppSelector((state) => state.offers);
 
   const sortedOffers = useAppSelector(selectSortedOffers);
+  const hasOffers = sortedOffers.length > 0;
 
   const handleCityClick = useCallback((newCity: City) => {
     dispatch(changeCity(newCity));
@@ -35,25 +37,29 @@ function MainPage(): JSX.Element {
           </section>
         </div>
         <div className="cities">
-          <div className="cities__places-container container">
-            <section className="cities__places places">
-              <h2 className="visually-hidden">Places</h2>
-              <b className="places__found">{sortedOffers.length} places to stay in {city.name}</b>
-              <SortingOptions />
-              <OffersList
-                offers={sortedOffers}
-                activeOfferId={activeOfferId}
-                onCardHover={setActiveOfferId}
-              />
-            </section>
-            <div className="cities__right-section">
-              <Map
-                offers={sortedOffers}
-                city={city}
-                selectedOfferId={activeOfferId}
-              />
+          {!hasOffers ? (
+            <EmptyPlaces cityName={city.name} />
+          ) : (
+            <div className="cities__places-container container">
+              <section className="cities__places places">
+                <h2 className="visually-hidden">Places</h2>
+                <b className="places__found">{sortedOffers.length} places to stay in {city.name}</b>
+                <SortingOptions />
+                <OffersList
+                  offers={sortedOffers}
+                  activeOfferId={activeOfferId}
+                  onCardHover={setActiveOfferId}
+                />
+              </section>
+              <div className="cities__right-section">
+                <Map
+                  offers={sortedOffers}
+                  city={city}
+                  selectedOfferId={activeOfferId}
+                />
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </main>
     </div>

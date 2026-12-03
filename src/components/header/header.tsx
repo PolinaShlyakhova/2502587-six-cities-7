@@ -7,6 +7,7 @@ import { AppRoute, AuthorizationStatus } from '../../const';
 function Header(): JSX.Element {
   const dispatch = useAppDispatch();
   const { authorizationStatus, user } = useAppSelector((state) => state.user);
+  const favoriteCount = useAppSelector((state) => state.offers.favoriteOffers.length);
 
   const handleLogoutClick = useCallback(() => {
     localStorage.removeItem('six-cities-token');
@@ -34,7 +35,7 @@ function Header(): JSX.Element {
                         )}
                       </div>
                       <span className="header__user-name user__name">{user?.email}</span>
-                      <span className="header__favorite-count">3</span>
+                      <span className="header__favorite-count">{favoriteCount}</span>
                     </Link>
                   </li>
                   <li className="header__nav-item">

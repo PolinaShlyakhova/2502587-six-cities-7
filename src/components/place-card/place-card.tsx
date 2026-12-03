@@ -1,7 +1,9 @@
-import { memo } from 'react';
-import { Link } from 'react-router-dom';
+import { memo, type MouseEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import classNames from 'classnames';
-import { getOfferUrl } from '../../const';
+import { useAppDispatch, useAppSelector } from '../../store/hooks';
+import { toggleFavorite } from '../../store/slices/offers-slice';
+import { getOfferUrl, AppRoute, AuthorizationStatus } from '../../const';
 import type { Offer } from '../../types';
 
 type PlaceCardProps = {
@@ -20,6 +22,22 @@ function PlaceCard({offer, variant = 'cities', isActive = false, onMouseEnter, o
   const imageWrapperClass = `${variant}__image-wrapper place-card__image-wrapper`;
   const imageWidth = variant === 'favorites' ? 150 : 260;
   const imageHeight = variant === 'favorites' ? 110 : 200;
+
+  const { authorizationStatus } = useAppSelector((state) => state.user);
+  const dispatch = useAppDispatch();
+  const navigate = useNavigate();
+
+  const handleFavoriteClick = (evt: MouseEvent<HTMLButtonElement>) => {
+    evt.preventDefault();
+
+    if (authorizationStatus !== AuthorizationStatus.Auth) {
+      navigate(AppRoute.Login);
+      return;
+    }
+
+    const status = isFavorite ? 0 : 1;
+    dispatch(toggleFavorite({ offerId: id, status }));
+  };
 
   return (
     <article
@@ -50,6 +68,7 @@ function PlaceCard({offer, variant = 'cities', isActive = false, onMouseEnter, o
               'place-card__bookmark-button--active': isFavorite,
             })}
             type="button"
+            onClick={handleFavoriteClick}
           >
             <svg className="place-card__bookmark-icon" width="18" height="19">
               <use xlinkHref="#icon-bookmark"></use>

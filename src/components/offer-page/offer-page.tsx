@@ -1,8 +1,9 @@
-import { useEffect, useState, useMemo } from 'react';
-import { useParams, Navigate } from 'react-router-dom';
+import { useEffect, useState, useMemo, type MouseEvent } from 'react';
+import { useParams, Navigate, useNavigate } from 'react-router-dom';
+import classNames from 'classnames';
 import type { RootState } from '../../store';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
-import { fetchOfferDetails, fetchNearbyOffers, resetOfferState } from '../../store/slices/offers-slice';
+import { fetchOfferDetails, fetchNearbyOffers, resetOfferState, toggleFavorite } from '../../store/slices/offers-slice';
 import { fetchReviews } from '../../store/slices/reviews-slice';
 import { AppRoute, AuthorizationStatus } from '../../const';
 import Header from '../header/header';
@@ -15,6 +16,7 @@ import Spinner from '../spinner/spinner';
 function OfferPage() : JSX.Element {
   const { id } = useParams<{ id: string }>();
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
 
   const [activeOfferId, setActiveOfferId] = useState<string | null>(null);
 
@@ -39,6 +41,21 @@ function OfferPage() : JSX.Element {
   }, [id, dispatch]);
 
   const slicedNearbyOffers = useMemo(() => nearbyOffers.slice(0, 3), [nearbyOffers]);
+
+  const handleFavoriteClick = (evt: MouseEvent<HTMLButtonElement>) => {
+    evt.preventDefault();
+    if (!offerDetails) {
+      return;
+    }
+
+    if (authorizationStatus !== AuthorizationStatus.Auth) {
+      navigate(AppRoute.Login);
+      return;
+    }
+
+    const status = offerDetails.isFavorite ? 0 : 1;
+    dispatch(toggleFavorite({ offerId: offerDetails.id, status }));
+  };
 
   if (id !== currentOfferId || isOfferLoading) {
     return <Spinner />;
@@ -77,11 +94,17 @@ function OfferPage() : JSX.Element {
                 <h1 className="offer__name">
                   {offerDetails.title}
                 </h1>
-                <button className="offer__bookmark-button button" type="button">
+                <button
+                  className={classNames('offer__bookmark-button button', {
+                    'offer__bookmark-button--active': offerDetails.isFavorite,
+                  })}
+                  type="button"
+                  onClick={handleFavoriteClick}
+                >
                   <svg className="offer__bookmark-icon" width="31" height="33">
                     <use xlinkHref="#icon-bookmark"></use>
                   </svg>
-                  <span className="visually-hidden">To bookmarks</span>
+                  <span className="visually-hidden">{offerDetails.isFavorite ? 'In bookmarks' : 'To bookmarks'}</span>
                 </button>
               </div>
               <div className="offer__rating rating">
