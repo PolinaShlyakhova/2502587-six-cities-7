@@ -1,5 +1,5 @@
 import type { PropsWithChildren } from 'react';
-import { act, renderHook } from '@testing-library/react-hooks/native';
+import { act, renderHook } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { describe, expect, it } from 'vitest';
 import { CITIES } from '../const';
