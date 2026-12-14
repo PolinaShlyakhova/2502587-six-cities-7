@@ -1,5 +1,8 @@
 import type { ReactElement } from 'react';
-import { render, screen, within } from '@testing-library/react';
+import axios, { type AxiosInstance } from 'axios';
+import MockAdapter from 'axios-mock-adapter';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -22,23 +25,31 @@ import ReviewsList from './reviews-list/reviews-list';
 import SortingOptions from './sorting-options/sorting-options';
 import Spinner from './spinner/spinner';
 
-function renderWithProviders(component: ReactElement, state?: Partial<RootState>) {
+function renderWithProviders(component: ReactElement, state?: Partial<RootState>, api?: AxiosInstance) {
+  const store = makeTestStore(state, api);
   return render(
-    <Provider store={makeTestStore(state)}>
+    <Provider store={store}>
       <MemoryRouter>{component}</MemoryRouter>
     </Provider>
   );
 }
 
 describe('Список городов', () => {
-  it('Показывает ссылки на все города и выделяет текущий город', () => {
+  it('Выделяет текущий город и передаёт выбранный город при клике', async () => {
+    const visitor = userEvent.setup();
     const cities = CITIES.slice(0, 2);
-    renderWithProviders(<CitiesList cities={cities} currentCity={cities[1]} onCityClick={vi.fn()} />);
+    const onCityClick = vi.fn();
+    renderWithProviders(<CitiesList cities={cities} currentCity={cities[1]} onCityClick={onCityClick} />);
 
     expect(screen.getAllByRole('link')).toHaveLength(cities.length);
-    expect(screen.getByRole('link', { name: 'Paris' })).toHaveAttribute('href', AppRoute.Main);
+    const paris = screen.getByRole('link', { name: 'Paris' });
+    expect(paris).toHaveAttribute('href', AppRoute.Main);
     expect(screen.getByRole('link', { name: 'Cologne' })).toHaveClass('tabs__item--active');
-    expect(screen.getByRole('link', { name: 'Paris' })).not.toHaveClass('tabs__item--active');
+    expect(paris).not.toHaveClass('tabs__item--active');
+
+    await visitor.click(paris);
+
+    expect(onCityClick.mock.calls).toEqual([[cities[0]]]);
   });
 });
 
@@ -129,6 +140,18 @@ describe('Список предложений', () => {
     expect(within(secondCard).getByRole('heading', { name: otherOffer.title })).toBeInTheDocument();
     expect(secondCard).toHaveClass('place-card--active');
   });
+
+  it('Передаёт идентификатор карточки при наведении и сбрасывает его при уходе курсора', async () => {
+    const visitor = userEvent.setup();
+    const onCardHover = vi.fn();
+    renderWithProviders(<OffersList offers={[offer]} onCardHover={onCardHover} />);
+    const card = screen.getByRole('article');
+
+    await visitor.hover(card);
+    await visitor.unhover(card);
+
+    expect(onCardHover.mock.calls).toEqual([[offer.id], [null]]);
+  });
 });
 
 describe('Карточка предложения', () => {
@@ -182,13 +205,69 @@ describe('Форма отзыва', () => {
     expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
   });
 
-  it('Показывает ошибку отправки отзыва из хранилища', () => {
-    const state = makeTestStore().getState();
-    renderWithProviders(<ReviewForm offerId={offer.id} />, {
-      reviews: { ...state.reviews, reviewError: 'Не удалось отправить отзыв' },
-    });
+  it('Показывает ошибку отправки и сохраняет введённый отзыв для повторной попытки', async () => {
+    const visitor = userEvent.setup();
+    const api = axios.create();
+    const apiMock = new MockAdapter(api, { onNoMatch: 'throwException' });
+    apiMock.onPost(`/comments/${offer.id}`).reply(500);
+    renderWithProviders(<ReviewForm offerId={offer.id} />, undefined, api);
+    const textbox = screen.getByRole('textbox', { name: 'Your review' });
+    const rating = screen.getAllByRole('radio')[0];
+    const submit = screen.getByRole('button', { name: 'Submit' });
+    const comment = 'A quiet apartment within walking distance of the city centre.';
 
-    expect(screen.getByText('Не удалось отправить отзыв')).toBeInTheDocument();
+    await visitor.click(rating);
+    await visitor.click(textbox);
+    await visitor.paste(comment);
+    await visitor.click(submit);
+
+    expect(await screen.findByText('Не удалось отправить отзыв')).toBeInTheDocument();
+    expect(apiMock.history.post).toHaveLength(1);
+    expect(textbox).toHaveValue(comment);
+    expect(rating).toBeChecked();
+    expect(submit).toBeEnabled();
+  });
+
+  it('Проверяет длину текста и оценку, отправляет отзыв и очищает форму', async () => {
+    const visitor = userEvent.setup();
+    const api = axios.create();
+    const apiMock = new MockAdapter(api, { onNoMatch: 'throwException' });
+    const url = `/comments/${offer.id}`;
+    const comment = 'A quiet apartment within walking distance of the city centre.';
+    apiMock.onPost(url, { comment, rating: 5 }).reply(200, { ...review, comment, rating: 5 });
+    renderWithProviders(<ReviewForm offerId={offer.id} />, undefined, api);
+    const textbox = screen.getByRole('textbox', { name: 'Your review' });
+    const radio = screen.getAllByRole('radio')[0];
+    const submit = screen.getByRole('button', { name: 'Submit' });
+
+    await visitor.click(textbox);
+    await visitor.paste(comment);
+    expect(submit).toBeDisabled();
+
+    await visitor.clear(textbox);
+    await visitor.type(textbox, 'Short review');
+    await visitor.click(radio);
+
+    expect(radio).toBeChecked();
+    expect(submit).toBeDisabled();
+    expect(apiMock.history.post).toHaveLength(0);
+
+    await visitor.clear(textbox);
+    await visitor.paste(`  ${'a'.repeat(301)}  `);
+    expect(submit).toBeDisabled();
+
+    await visitor.clear(textbox);
+    await visitor.paste(`  ${comment}  `);
+    expect(submit).toBeEnabled();
+
+    await visitor.click(submit);
+
+    await waitFor(() => {
+      expect(textbox).toHaveValue('');
+      expect(radio).not.toBeChecked();
+    });
+    expect(apiMock.history.post.map((request) => request.url)).toEqual([url]);
+    expect(submit).toBeDisabled();
   });
 });
 
@@ -203,6 +282,21 @@ describe('Варианты сортировки', () => {
       'Popular', 'Price: low to high', 'Price: high to low', 'Top rated first',
     ]);
     expect(options[3]).toHaveClass('places__option--active');
+  });
+
+  it('Открывает меню, применяет выбранный вариант и закрывает меню', async () => {
+    const visitor = userEvent.setup();
+    renderWithProviders(<SortingOptions />);
+    const options = screen.getByRole('list');
+    expect(options).not.toHaveClass('places__options--opened');
+    await visitor.click(screen.getByText('Popular', { selector: '.places__sorting-type' }));
+    expect(options).toHaveClass('places__options--opened');
+
+    const option = within(options).getByText('Price: high to low');
+    await visitor.click(option);
+    expect(option).toHaveClass('places__option--active');
+    expect(options).not.toHaveClass('places__options--opened');
+    expect(screen.getByText('Price: high to low', { selector: '.places__sorting-type' })).toBeInTheDocument();
   });
 });
 
