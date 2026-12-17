@@ -55,7 +55,7 @@ export type ReviewData = {
 
 export type SortType = 'popular' | 'price-low' | 'price-high' | 'rating';
 
-export type AuthorizationStatus = 'UNKNOWN' | 'AUTH' | 'NO_AUTH';
+export type { AuthorizationStatus } from './const';
 
 export type UserData = {
   email: string;

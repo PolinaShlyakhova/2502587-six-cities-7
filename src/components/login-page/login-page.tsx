@@ -28,7 +28,7 @@ function LoginPage() : JSX.Element {
       const doLogin = async () => {
         const resultAction = await dispatch(login({ email: trimmedEmail, password: trimmedPassword }));
         if (login.fulfilled.match(resultAction)) {
-          navigate(AppRoute.main);
+          navigate(AppRoute.Main);
         }
       };
 

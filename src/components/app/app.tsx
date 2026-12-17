@@ -22,18 +22,18 @@ function App(): JSX.Element {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path={AppRoute.main} element={<MainPage />}/>
-        <Route path={AppRoute.login} element={<LoginPage />} />
+        <Route path={AppRoute.Main} element={<MainPage />}/>
+        <Route path={AppRoute.Login} element={<LoginPage />} />
         <Route
-          path={AppRoute.favorites}
+          path={AppRoute.Favorites}
           element={
             <PrivateRoute>
               <FavoritesPage />
             </PrivateRoute>
           }
         />
-        <Route path={AppRoute.offer} element={<OfferPage />}/>
-        <Route path={AppRoute.notFound} element={<NotFoundPage />} />
+        <Route path={AppRoute.Offer} element={<OfferPage />}/>
+        <Route path={AppRoute.NotFound} element={<NotFoundPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </BrowserRouter>
