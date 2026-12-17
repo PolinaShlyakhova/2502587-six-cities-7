@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AuthorizationStatus } from '../../const';
 import { user } from '../../test-utils/fixtures';
-import reducer, { checkAuthorization, login, logout, requireAuthorization } from './user-slice';
+import reducer, { checkAuthorization, login, logout } from './user-slice';
 
 const initialState = reducer(undefined, { type: 'unknown' });
 const requestId = 'request';
@@ -12,12 +12,6 @@ describe('Редьюсер пользователя', () => {
   it('Начинает с неизвестного статуса авторизации и пустых данных пользователя и ошибки', () => {
     expect(initialState).toEqual({
       authorizationStatus: AuthorizationStatus.Unknown, user: null, authorizationError: null,
-    });
-  });
-
-  it('Обновляет статус авторизации', () => {
-    expect(reducer(initialState, requireAuthorization(AuthorizationStatus.Unauthorized))).toEqual({
-      ...initialState, authorizationStatus: AuthorizationStatus.Unauthorized,
     });
   });
 

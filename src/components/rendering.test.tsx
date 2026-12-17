@@ -16,7 +16,6 @@ import FavoritesEmptyPage from './favorites-empty-page/favorites-empty-page';
 import Header from './header/header';
 import LoginPage from './login-page/login-page';
 import NotFoundPage from './not-found-page/not-found-page';
-import OfferNotLoggedPage from './offer-not-logged-page/offer-not-logged-page';
 import OffersList from './offers-list/offers-list';
 import PlaceCard from './place-card/place-card';
 import ReviewForm from './review-form/review-form';
@@ -117,18 +116,6 @@ describe('Страница ошибки 404', () => {
 
     expect(screen.getByRole('heading', { name: '404 Not Found' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Вернуться на главную' })).toHaveAttribute('href', AppRoute.Main);
-  });
-});
-
-describe('Страница предложения для гостя', () => {
-  it('Показывает заголовок предложения, галерею и ссылку для входа', () => {
-    renderWithProviders(<OfferNotLoggedPage />);
-
-    expect(screen.getByRole('heading', { name: 'Beautiful & luxurious studio at great location' })).toBeInTheDocument();
-    expect(screen.getAllByRole('img', { name: 'Photo studio' })).toHaveLength(6);
-    expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Wood and stone place' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Wood and stone place' })).not.toBeInTheDocument();
   });
 });
 

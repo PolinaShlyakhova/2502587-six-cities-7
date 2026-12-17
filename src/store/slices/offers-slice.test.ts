@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CITIES } from '../../const';
 import { fullOffer, offer, otherOffer } from '../../test-utils/fixtures';
 import reducer, {
-  changeCity, changeSortType, fillOffers, fetchOffers,
+  changeCity, changeSortType, fetchOffers,
   fetchOfferDetails, fetchNearbyOffers, fetchFavorites, toggleFavorite,
 } from './offers-slice';
 
@@ -33,10 +33,6 @@ describe('Редьюсер предложений', () => {
   it('Меняет город и порядок сортировки', () => {
     expect(reducer(initialState, changeCity(CITIES[1]))).toEqual({ ...initialState, city: CITIES[1] });
     expect(reducer(initialState, changeSortType('price-high'))).toEqual({ ...initialState, sortType: 'price-high' });
-  });
-
-  it('Заменяет список предложений', () => {
-    expect(reducer({ ...initialState, offers: [otherOffer] }, fillOffers([offer])).offers).toEqual([offer]);
   });
 
   it('Очищает данные предыдущего предложения при начале запроса', () => {

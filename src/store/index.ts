@@ -10,7 +10,7 @@ const rootReducer = combineReducers({
   reviews: reviewsReducer,
 });
 
-export const api = createAPI();
+const api = createAPI();
 
 export const store = configureStore({
   reducer: rootReducer,

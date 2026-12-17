@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import PlaceCard from '../place-card/place-card';
+import FavoritesEmptyPage from '../favorites-empty-page/favorites-empty-page';
 import Header from '../header/header';
 import LoadError from '../load-error/load-error';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
@@ -47,6 +48,10 @@ function FavoritesPage() : JSX.Element {
         </main>
       </div>
     );
+  }
+
+  if (favoriteOffers.length === 0) {
+    return <FavoritesEmptyPage />;
   }
 
   return (

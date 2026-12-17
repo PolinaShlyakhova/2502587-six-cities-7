@@ -118,9 +118,6 @@ const offersSlice = createSlice({
     changeSortType(state, action: PayloadAction<SortType>) {
       state.sortType = action.payload;
     },
-    fillOffers(state, action: PayloadAction<Offer[]>) {
-      state.offers = action.payload;
-    },
   },
   extraReducers: (builder) => {
     builder
@@ -215,4 +212,4 @@ export const selectSortedOffers = createSelector(
 );
 
 export default offersSlice.reducer;
-export const { changeCity, changeSortType, fillOffers } = offersSlice.actions;
+export const { changeCity, changeSortType } = offersSlice.actions;

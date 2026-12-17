@@ -4,7 +4,7 @@ import type { ReviewData } from '../../types';
 
 type ExtraArgument = { api: AxiosInstance };
 
-export type ReviewsState = {
+type ReviewsState = {
   reviews: ReviewData[];
   isReviewsLoading: boolean;
   reviewError: string | null;

@@ -345,7 +345,7 @@ describe('Взаимодействие со страницами приложе�
     expect(localStorage.getItem(TOKEN_KEY)).toBe(token);
 
     await visitor.click(screen.getByRole('link', { name: new RegExp(user.email) }));
-    expect(await screen.findByRole('heading', { name: 'Saved listing' })).toBeInTheDocument();
+    expect(await screen.findByText('Nothing yet saved.')).toBeInTheDocument();
     expect(screen.getByTestId('router-location').textContent).toBe(AppRoute.Favorites);
 
     await visitor.click(screen.getByRole('link', { name: 'Sign out' }));
@@ -353,6 +353,20 @@ describe('Взаимодействие со страницами приложе�
     expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument();
     expect(screen.getByTestId('router-location').textContent).toBe(AppRoute.Main);
     expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
+  });
+
+  it('Показывает пустое избранное после удаления последнего предложения', async () => {
+    const visitor = userEvent.setup();
+    apiMock.onGet('/login').reply(200, user);
+    apiMock.onGet('/favorite').reply(200, [{ ...offer, isFavorite: true }]);
+    apiMock.onPost(`/favorite/${offer.id}/0`).reply(200, offer);
+    renderAt(AppRoute.Favorites);
+
+    await visitor.click(await screen.findByRole('button', { name: 'In bookmarks' }));
+
+    expect(await screen.findByText('Nothing yet saved.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: offer.title })).not.toBeInTheDocument();
+    expect(screen.getByTestId('router-location').textContent).toBe(AppRoute.Favorites);
   });
 
   it('Группирует избранное по городам и удаляет карточку при клике на закладку', async () => {

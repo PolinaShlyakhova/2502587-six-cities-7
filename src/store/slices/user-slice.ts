@@ -1,4 +1,4 @@
-import { createSlice, createAsyncThunk, type PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import type { AxiosInstance, AxiosError } from 'axios';
 import { AuthorizationStatus } from '../../const';
 import type { UserData } from '../../types';
@@ -6,7 +6,7 @@ import type { UserData } from '../../types';
 type ExtraArgument = { api: AxiosInstance };
 type Credentials = { email: string; password: string };
 
-export type UserState = {
+type UserState = {
   authorizationStatus: AuthorizationStatus;
   user: UserData | null;
   authorizationError: string | null;
@@ -51,9 +51,6 @@ const userSlice = createSlice({
   name: 'user',
   initialState: INITIAL_STATE,
   reducers: {
-    requireAuthorization(state, action: PayloadAction<AuthorizationStatus>) {
-      state.authorizationStatus = action.payload;
-    },
     logout(state) {
       state.authorizationStatus = AuthorizationStatus.Unauthorized;
       state.user = null;
@@ -82,4 +79,4 @@ const userSlice = createSlice({
 });
 
 export default userSlice.reducer;
-export const { requireAuthorization, logout } = userSlice.actions;
+export const { logout } = userSlice.actions;
