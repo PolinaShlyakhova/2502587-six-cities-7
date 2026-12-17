@@ -2,7 +2,7 @@ import { memo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
 import { logout } from '../../store/slices/user-slice';
-import { AppRoute, authorizationStatuses } from '../../const';
+import { AppRoute, AUTHORIZATION_STATUSES } from '../../const';
 
 function Header(): JSX.Element {
   const dispatch = useAppDispatch();
@@ -25,7 +25,7 @@ function Header(): JSX.Element {
           </div>
           <nav className="header__nav">
             <ul className="header__nav-list">
-              {authorizationStatus === authorizationStatuses.authorized ? (
+              {authorizationStatus === AUTHORIZATION_STATUSES.authorized ? (
                 <>
                   <li className="header__nav-item user">
                     <Link className="header__nav-link header__nav-link--profile" to={AppRoute.favorites}>

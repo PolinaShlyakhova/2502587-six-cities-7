@@ -15,7 +15,7 @@ const api = axios.create();
 let apiMock: MockAdapter;
 let previousUrl: string;
 let previousToken: string | null;
-const tokenKey = 'six-cities-token';
+const TOKEN_KEY = 'six-cities-token';
 const cologneOffer = {
   ...otherOffer,
   id: 'cologne-room',
@@ -38,8 +38,8 @@ function renderAt(path: string) {
 
 beforeEach(() => {
   previousUrl = window.location.href;
-  previousToken = localStorage.getItem(tokenKey);
-  localStorage.removeItem(tokenKey);
+  previousToken = localStorage.getItem(TOKEN_KEY);
+  localStorage.removeItem(TOKEN_KEY);
   apiMock = new MockAdapter(api, { onNoMatch: 'throwException' });
   apiMock.onGet('/offers').reply(200, [offer]);
   apiMock.onGet('/login').reply(401);
@@ -49,9 +49,9 @@ afterEach(() => {
   apiMock.restore();
   window.history.replaceState(null, '', previousUrl);
   if (previousToken === null) {
-    localStorage.removeItem(tokenKey);
+    localStorage.removeItem(TOKEN_KEY);
   } else {
-    localStorage.setItem(tokenKey, previousToken);
+    localStorage.setItem(TOKEN_KEY, previousToken);
   }
 });
 
@@ -313,7 +313,7 @@ describe('Взаимодействие со страницами приложе�
 
     expect(await screen.findByRole('heading', { name: 'Cities' })).toBeInTheDocument();
     expect(window.location.pathname).toBe(AppRoute.main);
-    expect(localStorage.getItem(tokenKey)).toBe(token);
+    expect(localStorage.getItem(TOKEN_KEY)).toBe(token);
 
     await visitor.click(screen.getByRole('link', { name: new RegExp(user.email) }));
     expect(await screen.findByRole('heading', { name: 'Saved listing' })).toBeInTheDocument();
@@ -323,7 +323,7 @@ describe('Взаимодействие со страницами приложе�
 
     expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument();
     expect(window.location.pathname).toBe(AppRoute.main);
-    expect(localStorage.getItem(tokenKey)).toBeNull();
+    expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
   });
 
   it('Группирует избранное по городам и удаляет карточку при клике на закладку', async () => {

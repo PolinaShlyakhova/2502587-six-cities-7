@@ -1,6 +1,6 @@
 import { createSlice, createAsyncThunk, type PayloadAction } from '@reduxjs/toolkit';
 import type { AxiosInstance, AxiosError } from 'axios';
-import { authorizationStatuses } from '../../const';
+import { AUTHORIZATION_STATUSES } from '../../const';
 import type { AuthorizationStatus, UserData } from '../../types';
 
 type ExtraArgument = { api: AxiosInstance };
@@ -12,8 +12,8 @@ export type UserState = {
   authorizationError: string | null;
 };
 
-const initialState: UserState = {
-  authorizationStatus: authorizationStatuses.unknown,
+const INITIAL_STATE: UserState = {
+  authorizationStatus: AUTHORIZATION_STATUSES.unknown,
   user: null,
   authorizationError: null,
 };
@@ -49,13 +49,13 @@ export const checkAuthorization = createAsyncThunk<UserData, undefined, { extra:
 
 const userSlice = createSlice({
   name: 'user',
-  initialState,
+  initialState: INITIAL_STATE,
   reducers: {
     requireAuthorization(state, action: PayloadAction<AuthorizationStatus>) {
       state.authorizationStatus = action.payload;
     },
     logout(state) {
-      state.authorizationStatus = authorizationStatuses.unauthorized;
+      state.authorizationStatus = AUTHORIZATION_STATUSES.unauthorized;
       state.user = null;
     },
   },
@@ -66,17 +66,17 @@ const userSlice = createSlice({
       })
       .addCase(login.fulfilled, (state, action) => {
         state.user = action.payload;
-        state.authorizationStatus = authorizationStatuses.authorized;
+        state.authorizationStatus = AUTHORIZATION_STATUSES.authorized;
       })
       .addCase(login.rejected, (state, action) => {
         state.authorizationError = action.payload || 'Ошибка авторизации';
       })
       .addCase(checkAuthorization.fulfilled, (state, action) => {
         state.user = action.payload;
-        state.authorizationStatus = authorizationStatuses.authorized;
+        state.authorizationStatus = AUTHORIZATION_STATUSES.authorized;
       })
       .addCase(checkAuthorization.rejected, (state) => {
-        state.authorizationStatus = authorizationStatuses.unauthorized;
+        state.authorizationStatus = AUTHORIZATION_STATUSES.unauthorized;
       });
   },
 });

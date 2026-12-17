@@ -37,7 +37,7 @@ export const SORT_TYPES: Record<SortType, string> = {
   'rating': 'Top rated first',
 };
 
-export const authorizationStatuses = {
+export const AUTHORIZATION_STATUSES = {
   unknown: 'UNKNOWN',
   authorized: 'AUTH',
   unauthorized: 'NO_AUTH',

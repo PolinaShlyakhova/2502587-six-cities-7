@@ -21,10 +21,10 @@ export type OffersState = {
   favoritesError: string | null;
 };
 
-const defaultCity = CITIES.find((city) => city.name === 'Paris') || CITIES[0];
+const DEFAULT_CITY = CITIES.find((city) => city.name === 'Paris') || CITIES[0];
 
-const initialState: OffersState = {
-  city: defaultCity,
+const INITIAL_STATE: OffersState = {
+  city: DEFAULT_CITY,
   offers: [],
   sortType: 'popular',
   isOffersLoading: false,
@@ -110,7 +110,7 @@ export const fetchFavorites = createAsyncThunk<Offer[], undefined, { extra: Extr
 
 const offersSlice = createSlice({
   name: 'offers',
-  initialState,
+  initialState: INITIAL_STATE,
   reducers: {
     changeCity(state, action: PayloadAction<City>) {
       state.city = action.payload;

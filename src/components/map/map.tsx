@@ -4,13 +4,13 @@ import type { Offer, City } from '../../types';
 import { ICON_SIZE, ICON_ANCHOR } from '../../const';
 import 'leaflet/dist/leaflet.css';
 
-const defaultIcon = L.icon({
+const DEFAULT_ICON = L.icon({
   iconUrl: '/img/pin.svg',
   iconSize: ICON_SIZE,
   iconAnchor: ICON_ANCHOR,
 });
 
-const activeIcon = L.icon({
+const ACTIVE_ICON = L.icon({
   iconUrl: '/img/pin-active.svg',
   iconSize: ICON_SIZE,
   iconAnchor: ICON_ANCHOR,
@@ -64,7 +64,7 @@ function Map({ offers, city, selectedOfferId, className = 'cities__map' }: MapPr
       if (!markerReferences.current[offer.id]) {
         const marker = L.marker(
           [offer.location.latitude, offer.location.longitude],
-          { icon: defaultIcon }
+          { icon: DEFAULT_ICON }
         ).addTo(map);
 
         markerReferences.current[offer.id] = marker;
@@ -75,10 +75,10 @@ function Map({ offers, city, selectedOfferId, className = 'cities__map' }: MapPr
   useEffect(() => {
     Object.entries(markerReferences.current).forEach(([offerId, marker]) => {
       if (offerId === selectedOfferId) {
-        marker.setIcon(activeIcon);
+        marker.setIcon(ACTIVE_ICON);
         marker.setZIndexOffset(1000);
       } else {
-        marker.setIcon(defaultIcon);
+        marker.setIcon(DEFAULT_ICON);
         marker.setZIndexOffset(0);
       }
     });

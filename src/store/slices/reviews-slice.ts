@@ -11,7 +11,7 @@ export type ReviewsState = {
   postRequestId: string | null;
 };
 
-const initialState: ReviewsState = {
+const INITIAL_STATE: ReviewsState = {
   reviews: [],
   isReviewsLoading: false,
   reviewError: null,
@@ -46,7 +46,7 @@ export const postReview = createAsyncThunk<
 
 const reviewsSlice = createSlice({
   name: 'reviews',
-  initialState,
+  initialState: INITIAL_STATE,
   reducers: {},
   extraReducers: (builder) => {
     builder
