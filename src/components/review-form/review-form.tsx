@@ -3,6 +3,7 @@ import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { postReview } from '../../store/slices/reviews-slice';
 import type { Rating } from '../../types';
 import { RATING_OPTIONS } from '../../const';
+import './review-form.css';
 
 const ReviewLength = {
   Minimum: 50,

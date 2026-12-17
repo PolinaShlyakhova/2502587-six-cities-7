@@ -5,6 +5,7 @@ import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { login } from '../../store/slices/user-slice';
 import { changeCity } from '../../store/slices/offers-slice';
 import { AppRoute, CITIES, CityName } from '../../const';
+import './login-page.css';
 
 const PASSWORD_PATTERN = '^(?=.*[a-zA-Z])(?=.*\\d).+$';
 

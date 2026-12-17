@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { AppRoute } from '../../const';
+import './not-found-page.css';
 
 function NotFoundPage(): JSX.Element {
   return (
