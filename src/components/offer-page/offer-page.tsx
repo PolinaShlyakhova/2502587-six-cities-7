@@ -3,7 +3,7 @@ import { useParams, Navigate, useNavigate } from 'react-router-dom';
 import classNames from 'classnames';
 import type { RootState } from '../../store';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
-import { fetchOfferDetails, fetchNearbyOffers, resetOfferState, toggleFavorite } from '../../store/slices/offers-slice';
+import { fetchOfferDetails, fetchNearbyOffers, toggleFavorite } from '../../store/slices/offers-slice';
 import { fetchReviews } from '../../store/slices/reviews-slice';
 import { AppRoute, AuthorizationStatus } from '../../const';
 import Header from '../header/header';
@@ -11,6 +11,7 @@ import ReviewForm from '../review-form/review-form';
 import ReviewsList from '../reviews-list/reviews-list';
 import OffersList from '../offers-list/offers-list';
 import Map from '../map/map';
+import LoadError from '../load-error/load-error';
 import Spinner from '../spinner/spinner';
 
 function OfferPage() : JSX.Element {
@@ -19,6 +20,7 @@ function OfferPage() : JSX.Element {
   const navigate = useNavigate();
 
   const [activeOfferId, setActiveOfferId] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   const {
     offerDetails,
@@ -32,13 +34,20 @@ function OfferPage() : JSX.Element {
   const { authorizationStatus } = useAppSelector((state) => state.user);
 
   useEffect(() => {
-    if (id) {
-      dispatch(resetOfferState());
-      dispatch(fetchOfferDetails(id));
-      dispatch(fetchNearbyOffers(id));
-      dispatch(fetchReviews(id));
+    if (!id) {
+      return;
     }
-  }, [id, dispatch]);
+
+    const detailsRequest = dispatch(fetchOfferDetails(id));
+    const nearbyRequest = dispatch(fetchNearbyOffers(id));
+    const reviewsRequest = dispatch(fetchReviews(id));
+
+    return () => {
+      detailsRequest.abort();
+      nearbyRequest.abort();
+      reviewsRequest.abort();
+    };
+  }, [id, dispatch, loadAttempt]);
 
   const slicedNearbyOffers = useMemo(() => nearbyOffers.slice(0, 3), [nearbyOffers]);
 
@@ -57,16 +66,26 @@ function OfferPage() : JSX.Element {
     dispatch(toggleFavorite({ offerId: offerDetails.id, status }));
   };
 
+  if (!id || (id === currentOfferId && isOfferNotFound)) {
+    return <Navigate to={AppRoute.NotFound} replace />;
+  }
+
   if (id !== currentOfferId || isOfferLoading) {
     return <Spinner />;
   }
 
-  if (isOfferNotFound) {
-    return <Navigate to={AppRoute.NotFound} replace />;
-  }
-
   if (!offerDetails) {
-    return <Spinner />;
+    return (
+      <div className="page">
+        <Header />
+        <main className="page__main container">
+          <LoadError
+            message="Не удалось загрузить предложение."
+            onRetry={() => setLoadAttempt((attempt) => attempt + 1)}
+          />
+        </main>
+      </div>
+    );
   }
 
   return (

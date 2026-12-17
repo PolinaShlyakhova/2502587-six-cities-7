@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import { useAppDispatch, useAppSelector } from '../../store/hooks';
+import { useAppDispatch } from '../../store/hooks';
 import { fetchOffers } from '../../store/slices/offers-slice';
 import { checkAuth } from '../../store/slices/user-slice';
 import MainPage from '../main-page/main-page';
@@ -9,25 +9,15 @@ import LoginPage from '../login-page/login-page';
 import FavoritesPage from '../favorites-page/favorites-page';
 import OfferPage from '../offer-page/offer-page';
 import PrivateRoute from '../private-route/private-route';
-import Spinner from '../spinner/spinner';
 import { AppRoute } from '../../const';
 
 function App(): JSX.Element {
   const dispatch = useAppDispatch();
-  const { isOffersLoading, offersError } = useAppSelector((state) => state.offers);
 
   useEffect(() => {
     dispatch(fetchOffers());
     dispatch(checkAuth());
   }, [dispatch]);
-
-  if (isOffersLoading) {
-    return <Spinner />;
-  }
-
-  if (offersError) {
-    return <div className="page">Ошибка: {offersError}</div>;
-  }
 
   return (
     <BrowserRouter>

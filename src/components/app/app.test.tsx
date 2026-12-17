@@ -153,6 +153,99 @@ describe('Маршрутизация приложения', () => {
 });
 
 describe('Взаимодействие со страницами приложения', () => {
+  it('Позволяет открыть страницу входа и повторить запрос, когда список предложений недоступен', async () => {
+    const visitor = userEvent.setup();
+    apiMock.onGet('/offers').networkError();
+    renderAt(AppRoute.Main);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось загрузить предложения');
+    await visitor.click(screen.getByRole('link', { name: 'Sign in' }));
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+
+    apiMock.onGet('/offers').reply(200, [offer]);
+    await visitor.click(screen.getByRole('link', { name: '6 cities logo' }));
+    await visitor.click(screen.getByRole('button', { name: 'Повторить' }));
+
+    expect(await screen.findByRole('link', { name: offer.title })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it.each(['timeout', 'server error'])('Позволяет повторить загрузку предложения после сбоя %s', async (failure) => {
+    const visitor = userEvent.setup();
+    const detailsUrl = `/offers/${offer.id}`;
+    if (failure === 'timeout') {
+      apiMock.onGet(detailsUrl).timeoutOnce();
+    } else {
+      apiMock.onGet(detailsUrl).replyOnce(500);
+    }
+    apiMock.onGet(detailsUrl).reply(200, fullOffer);
+    apiMock.onGet(`${detailsUrl}/nearby`).reply(200, []);
+    apiMock.onGet(`/comments/${offer.id}`).reply(200, []);
+    const { container } = renderAt(getOfferUrl(offer.id));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось загрузить предложение.');
+    expect(container.querySelector('.spinner')).not.toBeInTheDocument();
+    await visitor.click(screen.getByRole('button', { name: 'Повторить' }));
+
+    expect(await screen.findByRole('heading', { name: fullOffer.title })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('После сбоя загрузки избранного позволяет повторить запрос', async () => {
+    const visitor = userEvent.setup();
+    apiMock.onGet('/login').reply(200, user);
+    apiMock.onGet('/favorite').replyOnce(500);
+    apiMock.onGet('/favorite').reply(200, [{ ...offer, isFavorite: true }]);
+    renderAt(AppRoute.Favorites);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось загрузить избранное.');
+    await visitor.click(screen.getByRole('button', { name: 'Повторить' }));
+
+    expect(await screen.findByRole('link', { name: offer.title })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('При переходе на другое предложение убирает прежние отзывы и соседние предложения даже при сбое запросов', async () => {
+    const visitor = userEvent.setup();
+    apiMock.onGet(`/offers/${offer.id}`).reply(200, fullOffer);
+    apiMock.onGet(`/offers/${offer.id}/nearby`).reply(200, [otherOffer, cologneOffer]);
+    apiMock.onGet(`/comments/${offer.id}`).reply(200, [review]);
+    apiMock.onGet(`/offers/${otherOffer.id}`).reply(200, { ...fullOffer, ...otherOffer });
+    apiMock.onGet(`/offers/${otherOffer.id}/nearby`).reply(500);
+    apiMock.onGet(`/comments/${otherOffer.id}`).reply(500);
+    renderAt(getOfferUrl(offer.id));
+
+    expect(await screen.findByText(review.comment)).toBeInTheDocument();
+    await visitor.click(screen.getByRole('link', { name: otherOffer.title }));
+
+    expect(await screen.findByRole('heading', { name: otherOffer.title, level: 1 })).toBeInTheDocument();
+    expect(screen.queryByText(review.comment)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: cologneOffer.title })).not.toBeInTheDocument();
+  });
+
+  it('Отменяет незавершённую загрузку отзывов при переходе на другую карточку', async () => {
+    const visitor = userEvent.setup();
+    let respondWithReviews!: (response: [number, typeof review[]]) => void;
+    const reviewsResponse = new Promise<[number, typeof review[]]>((resolve) => {
+      respondWithReviews = resolve;
+    });
+    apiMock.onGet(`/offers/${offer.id}`).reply(200, fullOffer);
+    apiMock.onGet(`/offers/${offer.id}/nearby`).reply(200, [otherOffer]);
+    apiMock.onGet(`/comments/${offer.id}`).reply(() => reviewsResponse);
+    apiMock.onGet(`/offers/${otherOffer.id}`).reply(200, { ...fullOffer, ...otherOffer });
+    apiMock.onGet(`/offers/${otherOffer.id}/nearby`).reply(200, []);
+    apiMock.onGet(`/comments/${otherOffer.id}`).reply(200, []);
+    const { store } = renderAt(getOfferUrl(offer.id));
+
+    await visitor.click(await screen.findByRole('link', { name: otherOffer.title }));
+    expect(await screen.findByRole('heading', { name: otherOffer.title, level: 1 })).toBeInTheDocument();
+    expect(apiMock.history.get.find(({ url }) => url === `/comments/${offer.id}`)?.signal?.aborted).toBe(true);
+
+    respondWithReviews([200, [review]]);
+    await reviewsResponse;
+    expect(store.getState().reviews.reviews).toEqual([]);
+  });
+
   it('Сортирует предложения, переключает город и показывает пустой список', async () => {
     const visitor = userEvent.setup();
     apiMock.onGet('/offers').reply(200, [offer, { ...otherOffer, price: 180 }, cologneOffer]);

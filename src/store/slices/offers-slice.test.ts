@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CITIES } from '../../const';
 import { fullOffer, offer, otherOffer } from '../../test-utils/fixtures';
 import reducer, {
-  changeCity, changeSortType, fillOffers, resetOfferState, fetchOffers,
+  changeCity, changeSortType, fillOffers, fetchOffers,
   fetchOfferDetails, fetchNearbyOffers, fetchFavorites, toggleFavorite,
 } from './offers-slice';
 
@@ -26,6 +26,7 @@ describe('Редьюсер предложений', () => {
       currentOfferId: null,
       favoriteOffers: [],
       isFavoritesLoading: false,
+      favoritesError: null,
     });
   });
 
@@ -38,11 +39,10 @@ describe('Редьюсер предложений', () => {
     expect(reducer({ ...initialState, offers: [otherOffer] }, fillOffers([offer])).offers).toEqual([offer]);
   });
 
-  it('Очищает данные предыдущего предложения при сбросе состояния или начале запроса', () => {
-    const state = { ...initialState, isOfferNotFound: true, offerDetails: fullOffer };
+  it('Очищает данные предыдущего предложения при начале запроса', () => {
+    const state = { ...initialState, isOfferNotFound: true, offerDetails: fullOffer, nearbyOffers: [otherOffer] };
     const expected = { ...initialState, isOfferLoading: true };
 
-    expect(reducer(state, resetOfferState())).toEqual(expected);
     expect(reducer(state, fetchOfferDetails.pending(requestId, offer.id))).toEqual(expected);
   });
 
@@ -101,7 +101,9 @@ describe('Редьюсер предложений', () => {
     expect(reducer(pending, fetchFavorites.fulfilled([favoriteOffer], requestId, undefined))).toEqual({
       ...initialState, favoriteOffers: [favoriteOffer],
     });
-    expect(reducer(pending, fetchFavorites.rejected(error, requestId, undefined))).toEqual(state);
+    const failed = reducer(pending, fetchFavorites.rejected(error, requestId, undefined));
+    expect(failed).toEqual({ ...state, favoritesError: 'Не удалось загрузить избранное.' });
+    expect(reducer(failed, fetchFavorites.pending(requestId, undefined))).toEqual(pending);
   });
 
   it('Обновляет статус предложения во всех списках и добавляет его в избранное один раз', () => {

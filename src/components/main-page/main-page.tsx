@@ -5,15 +5,17 @@ import Map from '../map/map';
 import CitiesList from '../cities-list/cities-list';
 import SortingOptions from '../sorting-options/sorting-options';
 import EmptyPlaces from '../empty-places/empty-places';
+import LoadError from '../load-error/load-error';
+import Spinner from '../spinner/spinner';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
-import { changeCity, selectSortedOffers } from '../../store/slices/offers-slice';
+import { changeCity, fetchOffers, selectSortedOffers } from '../../store/slices/offers-slice';
 import { CITIES } from '../../const';
 import type { City } from '../../types';
 
 function MainPage(): JSX.Element {
   const dispatch = useAppDispatch();
   const [activeOfferId, setActiveOfferId] = useState<string | null>(null);
-  const { city } = useAppSelector((state) => state.offers);
+  const { city, isOffersLoading, offersError } = useAppSelector((state) => state.offers);
 
   const sortedOffers = useAppSelector(selectSortedOffers);
   const hasOffers = sortedOffers.length > 0;
@@ -21,6 +23,26 @@ function MainPage(): JSX.Element {
   const handleCityClick = useCallback((newCity: City) => {
     dispatch(changeCity(newCity));
   }, [dispatch]);
+
+  if (isOffersLoading || offersError) {
+    return (
+      <div className="page page--gray page--main">
+        <Header />
+        <main className="page__main page__main--index container">
+          {offersError
+            ? (
+              <LoadError
+                message={offersError}
+                onRetry={() => {
+                  dispatch(fetchOffers());
+                }}
+              />
+            )
+            : <Spinner />}
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="page page--gray page--main">

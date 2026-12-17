@@ -18,6 +18,7 @@ export type OffersState = {
   currentOfferId: string | null;
   favoriteOffers: Offer[];
   isFavoritesLoading: boolean;
+  favoritesError: string | null;
 };
 
 const defaultCity = CITIES.find((city) => city.name === 'Paris') || CITIES[0];
@@ -35,6 +36,7 @@ const initialState: OffersState = {
   currentOfferId: null,
   favoriteOffers: [],
   isFavoritesLoading: false,
+  favoritesError: null,
 };
 
 export const fetchOffers = createAsyncThunk<Offer[], undefined, { extra: ExtraArgument; rejectValue: string }>(
@@ -52,10 +54,10 @@ export const fetchOffers = createAsyncThunk<Offer[], undefined, { extra: ExtraAr
 
 export const fetchOfferDetails = createAsyncThunk<FullOffer, string, { extra: ExtraArgument; rejectValue: string }>(
   'offer/fetchDetails',
-  async (id, { extra, rejectWithValue }) => {
+  async (id, { extra, rejectWithValue, signal }) => {
     try {
       const { api } = extra;
-      const { data } = await api.get<FullOffer>(`/offers/${id}`);
+      const { data } = await api.get<FullOffer>(`/offers/${id}`, { signal });
       return data;
     } catch (error) {
       const axiosError = error as AxiosError;
@@ -69,9 +71,9 @@ export const fetchOfferDetails = createAsyncThunk<FullOffer, string, { extra: Ex
 
 export const fetchNearbyOffers = createAsyncThunk<Offer[], string, { extra: ExtraArgument }>(
   'offer/fetchNearby',
-  async (id, { extra }) => {
+  async (id, { extra, signal }) => {
     const { api } = extra;
-    const { data } = await api.get<Offer[]>(`/offers/${id}/nearby`);
+    const { data } = await api.get<Offer[]>(`/offers/${id}/nearby`, { signal });
     return data;
   }
 );
@@ -119,11 +121,6 @@ const offersSlice = createSlice({
     fillOffers(state, action: PayloadAction<Offer[]>) {
       state.offers = action.payload;
     },
-    resetOfferState(state) {
-      state.isOfferNotFound = false;
-      state.offerDetails = null;
-      state.isOfferLoading = true;
-    },
   },
   extraReducers: (builder) => {
     builder
@@ -143,6 +140,7 @@ const offersSlice = createSlice({
         state.isOfferLoading = true;
         state.isOfferNotFound = false;
         state.offerDetails = null;
+        state.nearbyOffers = [];
       })
       .addCase(fetchOfferDetails.fulfilled, (state, action) => {
         state.isOfferLoading = false;
@@ -150,6 +148,9 @@ const offersSlice = createSlice({
         state.currentOfferId = action.meta.arg;
       })
       .addCase(fetchOfferDetails.rejected, (state, action) => {
+        if (action.meta.aborted) {
+          return;
+        }
         state.isOfferLoading = false;
         state.currentOfferId = action.meta.arg;
         if (action.payload === 'NOT_FOUND') {
@@ -185,13 +186,15 @@ const offersSlice = createSlice({
       })
       .addCase(fetchFavorites.pending, (state) => {
         state.isFavoritesLoading = true;
+        state.favoritesError = null;
       })
       .addCase(fetchFavorites.fulfilled, (state, action) => {
         state.isFavoritesLoading = false;
         state.favoriteOffers = action.payload;
       })
-      .addCase(fetchFavorites.rejected, (state) => {
+      .addCase(fetchFavorites.rejected, (state, action) => {
         state.isFavoritesLoading = false;
+        state.favoritesError = action.payload || 'Не удалось загрузить избранное.';
       });
   },
 });
@@ -212,4 +215,4 @@ export const selectSortedOffers = createSelector(
 );
 
 export default offersSlice.reducer;
-export const { changeCity, changeSortType, fillOffers, resetOfferState } = offersSlice.actions;
+export const { changeCity, changeSortType, fillOffers } = offersSlice.actions;

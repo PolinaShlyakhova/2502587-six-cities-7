@@ -8,19 +8,21 @@ export type ReviewsState = {
   reviews: ReviewData[];
   isReviewsLoading: boolean;
   reviewError: string | null;
+  postRequestId: string | null;
 };
 
 const initialState: ReviewsState = {
   reviews: [],
   isReviewsLoading: false,
   reviewError: null,
+  postRequestId: null,
 };
 
 export const fetchReviews = createAsyncThunk<ReviewData[], string, { extra: ExtraArgument }>(
   'reviews/fetch',
-  async (id, { extra }) => {
+  async (id, { extra, signal }) => {
     const { api } = extra;
-    const { data } = await api.get<ReviewData[]>(`/comments/${id}`);
+    const { data } = await api.get<ReviewData[]>(`/comments/${id}`, { signal });
     return data.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }
 );
@@ -49,25 +51,39 @@ const reviewsSlice = createSlice({
   extraReducers: (builder) => {
     builder
       .addCase(fetchReviews.pending, (state) => {
+        state.reviews = [];
         state.isReviewsLoading = true;
+        state.reviewError = null;
+        state.postRequestId = null;
       })
       .addCase(fetchReviews.fulfilled, (state, action) => {
         state.isReviewsLoading = false;
         state.reviews = action.payload;
       })
-      .addCase(fetchReviews.rejected, (state) => {
-        state.isReviewsLoading = false;
+      .addCase(fetchReviews.rejected, (state, action) => {
+        if (!action.meta.aborted) {
+          state.isReviewsLoading = false;
+        }
       })
-      .addCase(postReview.pending, (state) => {
+      .addCase(postReview.pending, (state, action) => {
         state.isReviewsLoading = true;
         state.reviewError = null;
+        state.postRequestId = action.meta.requestId;
       })
       .addCase(postReview.fulfilled, (state, action) => {
+        if (state.postRequestId !== action.meta.requestId) {
+          return;
+        }
         state.isReviewsLoading = false;
+        state.postRequestId = null;
         state.reviews.unshift(action.payload);
       })
       .addCase(postReview.rejected, (state, action) => {
+        if (state.postRequestId !== action.meta.requestId) {
+          return;
+        }
         state.isReviewsLoading = false;
+        state.postRequestId = null;
         state.reviewError = action.payload || 'Ошибка отправки отзыва';
       });
   },

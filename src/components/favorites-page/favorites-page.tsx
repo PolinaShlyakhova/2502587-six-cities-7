@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import PlaceCard from '../place-card/place-card';
 import Header from '../header/header';
+import LoadError from '../load-error/load-error';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
 import { fetchFavorites } from '../../store/slices/offers-slice';
 import Spinner from '../spinner/spinner';
@@ -11,7 +12,7 @@ import type { Offer } from '../../types';
 function FavoritesPage() : JSX.Element {
   const dispatch = useAppDispatch();
 
-  const { favoriteOffers, isFavoritesLoading } = useAppSelector((state) => state.offers);
+  const { favoriteOffers, isFavoritesLoading, favoritesError } = useAppSelector((state) => state.offers);
 
   useEffect(() => {
     dispatch(fetchFavorites());
@@ -28,8 +29,24 @@ function FavoritesPage() : JSX.Element {
     {}
   ), [favoriteOffers]);
 
-  if (isFavoritesLoading) {
-    return <Spinner />;
+  if (isFavoritesLoading || favoritesError) {
+    return (
+      <div className="page">
+        <Header />
+        <main className="page__main page__main--favorites container">
+          {favoritesError
+            ? (
+              <LoadError
+                message={favoritesError}
+                onRetry={() => {
+                  dispatch(fetchFavorites());
+                }}
+              />
+            )
+            : <Spinner />}
+        </main>
+      </div>
+    );
   }
 
   return (

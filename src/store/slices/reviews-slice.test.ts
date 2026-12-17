@@ -10,34 +10,34 @@ const reviewInput = { offerId, comment: newerReview.comment, rating: newerReview
 
 describe('Редьюсер отзывов', () => {
   it('Начинает с пустого списка отзывов и сброшенных признаков загрузки и ошибки', () => {
-    expect(initialState).toEqual({ reviews: [], isReviewsLoading: false, reviewError: null });
+    expect(initialState).toEqual({ reviews: [], isReviewsLoading: false, reviewError: null, postRequestId: null });
   });
 
   it('Отмечает начало загрузки и заменяет отзывы после успешного запроса', () => {
     const state = { ...initialState, reviews: [review] };
     const pending = reducer(state, fetchReviews.pending(requestId, offerId));
 
-    expect(pending).toEqual({ ...state, isReviewsLoading: true });
+    expect(pending).toEqual({ ...initialState, isReviewsLoading: true });
     expect(reducer(pending, fetchReviews.fulfilled([newerReview], requestId, offerId))).toEqual({
       ...initialState, reviews: [newerReview],
     });
   });
 
-  it('Завершает загрузку и сохраняет прежние отзывы при ошибке запроса', () => {
+  it('Завершает загрузку и оставляет список пустым при ошибке запроса', () => {
     const state = { ...initialState, reviews: [review] };
-    const pending = { ...state, isReviewsLoading: true };
-    expect(reducer(pending, fetchReviews.rejected(error, requestId, offerId))).toEqual(state);
+    const pending = reducer(state, fetchReviews.pending(requestId, offerId));
+    expect(reducer(pending, fetchReviews.rejected(error, requestId, offerId))).toEqual(initialState);
   });
 
   it('Сбрасывает предыдущую ошибку при отправке отзыва', () => {
     const state = { ...initialState, reviewError: 'Предыдущая ошибка' };
     expect(reducer(state, postReview.pending(requestId, reviewInput))).toEqual({
-      ...initialState, isReviewsLoading: true,
+      ...initialState, isReviewsLoading: true, postRequestId: requestId,
     });
   });
 
   it('Добавляет отправленный отзыв в начало списка и завершает загрузку', () => {
-    const state = { ...initialState, reviews: [review], isReviewsLoading: true };
+    const state = reducer({ ...initialState, reviews: [review] }, postReview.pending(requestId, reviewInput));
     expect(reducer(state, postReview.fulfilled(newerReview, requestId, reviewInput))).toEqual({
       ...initialState, reviews: [newerReview, review],
     });
@@ -47,9 +47,17 @@ describe('Редьюсер отзывов', () => {
     ['Ошибка отправки', 'Ошибка отправки'],
     [undefined, 'Ошибка отправки отзыва'],
   ])('Сохраняет ошибку отправки отзыва при значении %s и завершает загрузку', (payload, expectedError) => {
-    const state = { ...initialState, reviews: [review], isReviewsLoading: true };
+    const state = reducer({ ...initialState, reviews: [review] }, postReview.pending(requestId, reviewInput));
     expect(reducer(state, postReview.rejected(error, requestId, reviewInput, payload))).toEqual({
       ...initialState, reviews: [review], reviewError: expectedError,
     });
+  });
+
+  it('Игнорирует завершение отправки отзыва после перехода на другое предложение', () => {
+    const posting = reducer(initialState, postReview.pending(requestId, reviewInput));
+    const nextOffer = reducer(posting, fetchReviews.pending('next-request', 'next-offer'));
+
+    expect(reducer(nextOffer, postReview.fulfilled(newerReview, requestId, reviewInput))).toEqual(nextOffer);
+    expect(reducer(nextOffer, postReview.rejected(error, requestId, reviewInput))).toEqual(nextOffer);
   });
 });
