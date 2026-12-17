@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import classNames from 'classnames';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { toggleFavorite } from '../../store/slices/offers-slice';
-import { getOfferUrl, AppRoute, AuthorizationStatus } from '../../const';
+import { getOfferUrl, AppRoute, authStatuses } from '../../const';
 import type { Offer } from '../../types';
 
 type PlaceCardProps = {
@@ -30,8 +30,8 @@ function PlaceCard({offer, variant = 'cities', isActive = false, onMouseEnter, o
   const handleFavoriteClick = (evt: MouseEvent<HTMLButtonElement>) => {
     evt.preventDefault();
 
-    if (authorizationStatus !== AuthorizationStatus.Auth) {
-      navigate(AppRoute.Login);
+    if (authorizationStatus !== authStatuses.auth) {
+      navigate(AppRoute.login);
       return;
     }
 

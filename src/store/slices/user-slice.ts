@@ -1,6 +1,6 @@
 import { createSlice, createAsyncThunk, type PayloadAction } from '@reduxjs/toolkit';
 import type { AxiosInstance, AxiosError } from 'axios';
-import { AuthorizationStatus } from '../../const';
+import { authStatuses } from '../../const';
 import type { AuthStatus, UserData } from '../../types';
 
 type ExtraArgument = { api: AxiosInstance };
@@ -13,7 +13,7 @@ export type UserState = {
 };
 
 const initialState: UserState = {
-  authorizationStatus: AuthorizationStatus.Unknown,
+  authorizationStatus: authStatuses.unknown,
   user: null,
   authError: null,
 };
@@ -40,7 +40,7 @@ export const login = createAsyncThunk<
 
 export const checkAuth = createAsyncThunk<UserData, undefined, { extra: ExtraArgument }>(
   'user/checkAuth',
-  async (_, { extra }) => {
+  async (...[, { extra }]) => {
     const { api } = extra;
     const { data } = await api.get<UserData>('/login');
     return data;
@@ -55,7 +55,7 @@ const userSlice = createSlice({
       state.authorizationStatus = action.payload;
     },
     logout(state) {
-      state.authorizationStatus = AuthorizationStatus.NoAuth;
+      state.authorizationStatus = authStatuses.noAuth;
       state.user = null;
     },
   },
@@ -66,17 +66,17 @@ const userSlice = createSlice({
       })
       .addCase(login.fulfilled, (state, action) => {
         state.user = action.payload;
-        state.authorizationStatus = AuthorizationStatus.Auth;
+        state.authorizationStatus = authStatuses.auth;
       })
       .addCase(login.rejected, (state, action) => {
         state.authError = action.payload || 'Ошибка авторизации';
       })
       .addCase(checkAuth.fulfilled, (state, action) => {
         state.user = action.payload;
-        state.authorizationStatus = AuthorizationStatus.Auth;
+        state.authorizationStatus = authStatuses.auth;
       })
       .addCase(checkAuth.rejected, (state) => {
-        state.authorizationStatus = AuthorizationStatus.NoAuth;
+        state.authorizationStatus = authStatuses.noAuth;
       });
   },
 });

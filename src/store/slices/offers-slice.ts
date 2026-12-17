@@ -41,7 +41,7 @@ const initialState: OffersState = {
 
 export const fetchOffers = createAsyncThunk<Offer[], undefined, { extra: ExtraArgument; rejectValue: string }>(
   'offers/fetchOffers',
-  async (_, { extra, rejectWithValue }) => {
+  async (...[, { extra, rejectWithValue }]) => {
     try {
       const { api } = extra;
       const { data } = await api.get<Offer[]>('/offers');
@@ -97,7 +97,7 @@ export const toggleFavorite = createAsyncThunk<
 
 export const fetchFavorites = createAsyncThunk<Offer[], undefined, { extra: ExtraArgument; rejectValue: string }>(
   'offers/fetchFavorites',
-  async (_, { extra, rejectWithValue }) => {
+  async (...[, { extra, rejectWithValue }]) => {
     try {
       const { api } = extra;
       const { data } = await api.get<Offer[]>('/favorite');

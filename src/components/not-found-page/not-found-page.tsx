@@ -5,7 +5,7 @@ function NotFoundPage(): JSX.Element {
   return (
     <div className="not-found">
       <h1>404 Not Found</h1>
-      <Link to={AppRoute.Main}>Вернуться на главную</Link>
+      <Link to={AppRoute.main}>Вернуться на главную</Link>
     </div>
   );
 }

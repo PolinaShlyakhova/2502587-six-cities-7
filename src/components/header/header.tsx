@@ -2,7 +2,7 @@ import { memo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
 import { logout } from '../../store/slices/user-slice';
-import { AppRoute, AuthorizationStatus } from '../../const';
+import { AppRoute, authStatuses } from '../../const';
 
 function Header(): JSX.Element {
   const dispatch = useAppDispatch();
@@ -19,16 +19,16 @@ function Header(): JSX.Element {
       <div className="container">
         <div className="header__wrapper">
           <div className="header__left">
-            <Link className="header__logo-link" to={AppRoute.Main}>
+            <Link className="header__logo-link" to={AppRoute.main}>
               <img className="header__logo" src="/img/logo.svg" alt="6 cities logo" width="81" height="41"/>
             </Link>
           </div>
           <nav className="header__nav">
             <ul className="header__nav-list">
-              {authorizationStatus === AuthorizationStatus.Auth ? (
+              {authorizationStatus === authStatuses.auth ? (
                 <>
                   <li className="header__nav-item user">
-                    <Link className="header__nav-link header__nav-link--profile" to={AppRoute.Favorites}>
+                    <Link className="header__nav-link header__nav-link--profile" to={AppRoute.favorites}>
                       <div className="header__avatar-wrapper user__avatar-wrapper">
                         {user?.avatarUrl && (
                           <img className="user__avatar" src={user.avatarUrl} alt="User avatar" width="20" height="20" />
@@ -39,14 +39,14 @@ function Header(): JSX.Element {
                     </Link>
                   </li>
                   <li className="header__nav-item">
-                    <Link className="header__nav-link" to={AppRoute.Main} onClick={handleLogoutClick}>
+                    <Link className="header__nav-link" to={AppRoute.main} onClick={handleLogoutClick}>
                       <span className="header__signout">Sign out</span>
                     </Link>
                   </li>
                 </>
               ) : (
                 <li className="header__nav-item user">
-                  <Link className="header__nav-link header__nav-link--profile" to={AppRoute.Login}>
+                  <Link className="header__nav-link header__nav-link--profile" to={AppRoute.login}>
                     <div className="header__avatar-wrapper user__avatar-wrapper"></div>
                     <span className="header__login">Sign in</span>
                   </Link>

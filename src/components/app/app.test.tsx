@@ -124,7 +124,7 @@ describe('Маршрутизация приложения', () => {
     await visitor.click(screen.getByRole('button', { name: 'To bookmarks' }));
 
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
-    expect(window.location.pathname).toBe(AppRoute.Login);
+    expect(window.location.pathname).toBe(AppRoute.login);
     expect(apiMock.history.post).toHaveLength(0);
   });
 
@@ -148,7 +148,7 @@ describe('Маршрутизация приложения', () => {
     await visitor.click(screen.getByRole('link', { name: 'Вернуться на главную' }));
 
     expect(await screen.findByRole('heading', { name: 'Cities' })).toBeInTheDocument();
-    expect(window.location.pathname).toBe(AppRoute.Main);
+    expect(window.location.pathname).toBe(AppRoute.main);
   });
 });
 
@@ -156,7 +156,7 @@ describe('Взаимодействие со страницами приложе�
   it('Позволяет открыть страницу входа и повторить запрос, когда список предложений недоступен', async () => {
     const visitor = userEvent.setup();
     apiMock.onGet('/offers').networkError();
-    renderAt(AppRoute.Main);
+    renderAt(AppRoute.main);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось загрузить предложения');
     await visitor.click(screen.getByRole('link', { name: 'Sign in' }));
@@ -196,7 +196,7 @@ describe('Взаимодействие со страницами приложе�
     apiMock.onGet('/login').reply(200, user);
     apiMock.onGet('/favorite').replyOnce(500);
     apiMock.onGet('/favorite').reply(200, [{ ...offer, isFavorite: true }]);
-    renderAt(AppRoute.Favorites);
+    renderAt(AppRoute.favorites);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось загрузить избранное.');
     await visitor.click(screen.getByRole('button', { name: 'Повторить' }));
@@ -249,7 +249,7 @@ describe('Взаимодействие со страницами приложе�
   it('Сортирует предложения, переключает город и показывает пустой список', async () => {
     const visitor = userEvent.setup();
     apiMock.onGet('/offers').reply(200, [offer, { ...otherOffer, price: 180 }, cologneOffer]);
-    renderAt(AppRoute.Main);
+    renderAt(AppRoute.main);
 
     expect(await screen.findByText('2 places to stay in Paris')).toBeInTheDocument();
     expect(screen.getAllByRole('article')[0]).toHaveTextContent(offer.title);
@@ -269,12 +269,12 @@ describe('Взаимодействие со страницами приложе�
 
   it('Переводит гостя к форме входа при клике на закладку в карточке', async () => {
     const visitor = userEvent.setup();
-    renderAt(AppRoute.Main);
+    renderAt(AppRoute.main);
 
     await visitor.click(await screen.findByRole('button', { name: 'To bookmarks' }));
 
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
-    expect(window.location.pathname).toBe(AppRoute.Login);
+    expect(window.location.pathname).toBe(AppRoute.login);
     expect(apiMock.history.post).toHaveLength(0);
   });
 
@@ -283,7 +283,7 @@ describe('Взаимодействие со страницами приложе�
     apiMock.onGet('/login').reply(200, user);
     const url = `/favorite/${offer.id}/1`;
     apiMock.onPost(url).reply(200, { ...offer, isFavorite: true });
-    renderAt(AppRoute.Main);
+    renderAt(AppRoute.main);
 
     const profile = await screen.findByRole('link', { name: new RegExp(user.email) });
     expect(within(profile).getByText('0')).toBeInTheDocument();
@@ -302,27 +302,27 @@ describe('Взаимодействие со страницами приложе�
     const token = 'test-token';
     apiMock.onPost('/login', { email: user.email, password }).reply(200, { ...user, token });
     apiMock.onGet('/favorite').reply(200, []);
-    renderAt(AppRoute.Main);
+    renderAt(AppRoute.main);
 
     await visitor.click(await screen.findByRole('link', { name: 'Sign in' }));
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
-    expect(window.location.pathname).toBe(AppRoute.Login);
+    expect(window.location.pathname).toBe(AppRoute.login);
     await visitor.type(await screen.findByPlaceholderText('Email'), user.email);
     await visitor.type(screen.getByPlaceholderText('Password'), password);
     await visitor.click(screen.getByRole('button', { name: 'Sign in' }));
 
     expect(await screen.findByRole('heading', { name: 'Cities' })).toBeInTheDocument();
-    expect(window.location.pathname).toBe(AppRoute.Main);
+    expect(window.location.pathname).toBe(AppRoute.main);
     expect(localStorage.getItem(tokenKey)).toBe(token);
 
     await visitor.click(screen.getByRole('link', { name: new RegExp(user.email) }));
     expect(await screen.findByRole('heading', { name: 'Saved listing' })).toBeInTheDocument();
-    expect(window.location.pathname).toBe(AppRoute.Favorites);
+    expect(window.location.pathname).toBe(AppRoute.favorites);
 
     await visitor.click(screen.getByRole('link', { name: 'Sign out' }));
 
     expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument();
-    expect(window.location.pathname).toBe(AppRoute.Main);
+    expect(window.location.pathname).toBe(AppRoute.main);
     expect(localStorage.getItem(tokenKey)).toBeNull();
   });
 
@@ -336,7 +336,7 @@ describe('Взаимодействие со страницами приложе�
     ]);
     const url = `/favorite/${offer.id}/0`;
     apiMock.onPost(url).reply(200, offer);
-    renderAt(AppRoute.Favorites);
+    renderAt(AppRoute.favorites);
 
     const [paris, cologne] = within(await screen.findByRole('main')).getAllByRole('listitem');
     expect(within(paris).getByRole('link', { name: 'Paris' })).toBeInTheDocument();
@@ -359,7 +359,7 @@ describe('Взаимодействие со страницами приложе�
     await visitor.click(within(screen.getByRole('contentinfo')).getByRole('link', { name: '6 cities logo' }));
 
     expect(await screen.findByRole('heading', { name: 'Cities' })).toBeInTheDocument();
-    expect(window.location.pathname).toBe(AppRoute.Main);
+    expect(window.location.pathname).toBe(AppRoute.main);
   });
 
   it('Открывает предложение по ссылке карточки и добавляет его в избранное со страницы', async () => {
@@ -370,7 +370,7 @@ describe('Взаимодействие со страницами приложе�
     apiMock.onGet(`/comments/${offer.id}`).reply(200, [review]);
     const url = `/favorite/${offer.id}/1`;
     apiMock.onPost(url).reply(200, { ...offer, isFavorite: true });
-    renderAt(AppRoute.Main);
+    renderAt(AppRoute.main);
 
     await visitor.click(await screen.findByRole('link', { name: offer.title }));
 

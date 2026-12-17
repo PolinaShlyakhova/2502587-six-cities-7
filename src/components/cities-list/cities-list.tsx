@@ -19,7 +19,7 @@ function CitiesList({ cities, currentCity, onCityClick }: CitiesListProps): JSX.
             className={classNames('locations__item-link tabs__item', {
               'tabs__item--active': city.name === currentCity.name,
             })}
-            to={AppRoute.Main}
+            to={AppRoute.main}
             onClick={() => onCityClick(city)}
           >
             <span>{city.name}</span>

@@ -5,7 +5,7 @@ import type { RootState } from '../../store';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { fetchOfferDetails, fetchNearbyOffers, toggleFavorite } from '../../store/slices/offers-slice';
 import { fetchReviews } from '../../store/slices/reviews-slice';
-import { AppRoute, AuthorizationStatus } from '../../const';
+import { AppRoute, authStatuses } from '../../const';
 import Header from '../header/header';
 import ReviewForm from '../review-form/review-form';
 import ReviewsList from '../reviews-list/reviews-list';
@@ -57,8 +57,8 @@ function OfferPage() : JSX.Element {
       return;
     }
 
-    if (authorizationStatus !== AuthorizationStatus.Auth) {
-      navigate(AppRoute.Login);
+    if (authorizationStatus !== authStatuses.auth) {
+      navigate(AppRoute.login);
       return;
     }
 
@@ -67,7 +67,7 @@ function OfferPage() : JSX.Element {
   };
 
   if (!id || (id === currentOfferId && isOfferNotFound)) {
-    return <Navigate to={AppRoute.NotFound} replace />;
+    return <Navigate to={AppRoute.notFound} replace />;
   }
 
   if (id !== currentOfferId || isOfferLoading) {
@@ -181,7 +181,7 @@ function OfferPage() : JSX.Element {
               </div>
               <section className="offer__reviews reviews">
                 <ReviewsList reviews={reviews} />
-                {authorizationStatus === AuthorizationStatus.Auth && <ReviewForm offerId={offerDetails.id} />}
+                {authorizationStatus === authStatuses.auth && <ReviewForm offerId={offerDetails.id} />}
               </section>
             </div>
           </div>

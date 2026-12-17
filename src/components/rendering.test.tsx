@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { AppRoute, AuthorizationStatus, CITIES } from '../const';
+import { AppRoute, authStatuses, CITIES } from '../const';
 import type { RootState } from '../store';
 import { newerReview, offer, otherOffer, review, user } from '../test-utils/fixtures';
 import { makeTestStore } from '../test-utils/test-store';
@@ -43,7 +43,7 @@ describe('Список городов', () => {
 
     expect(screen.getAllByRole('link')).toHaveLength(cities.length);
     const paris = screen.getByRole('link', { name: 'Paris' });
-    expect(paris).toHaveAttribute('href', AppRoute.Main);
+    expect(paris).toHaveAttribute('href', AppRoute.main);
     expect(screen.getByRole('link', { name: 'Cologne' })).toHaveClass('tabs__item--active');
     expect(paris).not.toHaveClass('tabs__item--active');
 
@@ -70,7 +70,7 @@ describe('Страница пустого избранного', () => {
     expect(screen.getByText('Nothing yet saved.')).toBeInTheDocument();
     const logoLinks = screen.getAllByRole('link', { name: '6 cities logo' });
     expect(logoLinks).toHaveLength(2);
-    logoLinks.forEach((link) => expect(link).toHaveAttribute('href', AppRoute.Main));
+    logoLinks.forEach((link) => expect(link).toHaveAttribute('href', AppRoute.main));
   });
 });
 
@@ -78,19 +78,19 @@ describe('Шапка сайта', () => {
   it('Показывает гостю логотип и ссылку для входа', () => {
     renderWithProviders(<Header />);
 
-    expect(screen.getByRole('link', { name: '6 cities logo' })).toHaveAttribute('href', AppRoute.Main);
-    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', AppRoute.Login);
+    expect(screen.getByRole('link', { name: '6 cities logo' })).toHaveAttribute('href', AppRoute.main);
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', AppRoute.login);
   });
 
   it('Показывает данные пользователя, число избранных предложений и ссылку для выхода', () => {
     const state = makeTestStore().getState();
     renderWithProviders(<Header />, {
-      user: { ...state.user, authorizationStatus: AuthorizationStatus.Auth, user },
+      user: { ...state.user, authorizationStatus: authStatuses.auth, user },
       offers: { ...state.offers, favoriteOffers: [{ ...offer, isFavorite: true }] },
     });
 
     const profile = screen.getByRole('link', { name: /guest@example\.com/ });
-    expect(profile).toHaveAttribute('href', AppRoute.Favorites);
+    expect(profile).toHaveAttribute('href', AppRoute.favorites);
     expect(within(profile).getByText('1')).toBeInTheDocument();
     expect(within(profile).getByRole('img', { name: 'User avatar' })).toHaveAttribute('src', user.avatarUrl);
     expect(screen.getByRole('link', { name: 'Sign out' })).toBeInTheDocument();
@@ -115,7 +115,7 @@ describe('Страница ошибки 404', () => {
     renderWithProviders(<NotFoundPage />);
 
     expect(screen.getByRole('heading', { name: '404 Not Found' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Вернуться на главную' })).toHaveAttribute('href', AppRoute.Main);
+    expect(screen.getByRole('link', { name: 'Вернуться на главную' })).toHaveAttribute('href', AppRoute.main);
   });
 });
 

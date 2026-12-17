@@ -21,11 +21,11 @@ export const RATING_OPTIONS: { value: Rating; title: string }[] = [
 ];
 
 export enum AppRoute {
-  Main = '/',
-  Login = '/login',
-  Favorites = '/favorites',
-  Offer = '/offer/:id',
-  NotFound = '/404',
+  main = '/',
+  login = '/login',
+  favorites = '/favorites',
+  offer = '/offer/:id',
+  notFound = '/404',
 }
 
 export const getOfferUrl = (id: string): string => `/offer/${id}`;
@@ -37,8 +37,8 @@ export const SORT_TYPES: Record<SortType, string> = {
   'rating': 'Top rated first',
 };
 
-export const AuthorizationStatus = {
-  Unknown: 'UNKNOWN',
-  Auth: 'AUTH',
-  NoAuth: 'NO_AUTH',
+export const authStatuses = {
+  unknown: 'UNKNOWN',
+  auth: 'AUTH',
+  noAuth: 'NO_AUTH',
 } as const;
