@@ -3,20 +3,20 @@ import { Link, useNavigate } from 'react-router-dom';
 import classNames from 'classnames';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { toggleFavorite } from '../../store/slices/offers-slice';
-import { getOfferUrl, AppRoute, authStatuses } from '../../const';
+import { getOfferUrl, AppRoute, authorizationStatuses } from '../../const';
 import type { Offer } from '../../types';
 
 type PlaceCardProps = {
   offer: Offer;
   variant?: 'cities' | 'near-places' | 'favorites';
   isActive?: boolean;
-  onMouseEnter?: (id: string) => void;
+  onMouseEnter?: (offerId: string) => void;
   onMouseLeave?: () => void;
 };
 
 function PlaceCard({offer, variant = 'cities', isActive = false, onMouseEnter, onMouseLeave,}: PlaceCardProps) : JSX.Element {
-  const {id, title, type, price, isPremium, isFavorite, rating, previewImage} = offer;
-  const offerUrl = getOfferUrl(id);
+  const {id: offerId, title, type, price, isPremium, isFavorite, rating, previewImage} = offer;
+  const offerUrl = getOfferUrl(offerId);
 
   const cardClass = `${variant}__card place-card`;
   const imageWrapperClass = `${variant}__image-wrapper place-card__image-wrapper`;
@@ -30,19 +30,19 @@ function PlaceCard({offer, variant = 'cities', isActive = false, onMouseEnter, o
   const handleFavoriteClick = (evt: MouseEvent<HTMLButtonElement>) => {
     evt.preventDefault();
 
-    if (authorizationStatus !== authStatuses.auth) {
+    if (authorizationStatus !== authorizationStatuses.authorized) {
       navigate(AppRoute.login);
       return;
     }
 
     const status = isFavorite ? 0 : 1;
-    dispatch(toggleFavorite({ offerId: id, status }));
+    dispatch(toggleFavorite({ offerId, status }));
   };
 
   return (
     <article
       className={classNames(cardClass, { 'place-card--active': isActive })}
-      onMouseEnter={() => onMouseEnter?.(id)}
+      onMouseEnter={() => onMouseEnter?.(offerId)}
       onMouseLeave={onMouseLeave}
     >
       {isPremium && (

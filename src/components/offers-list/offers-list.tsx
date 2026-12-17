@@ -7,7 +7,7 @@ type OffersListProps = {
   variant?: 'cities' | 'near-places' | 'favorites';
   className?: string;
   activeOfferId?: string | null;
-  onCardHover?: (id: string | null) => void;
+  onCardHover?: (offerId: string | null) => void;
 };
 
 function OffersList({
@@ -17,9 +17,9 @@ function OffersList({
   activeOfferId,
   onCardHover
 }: OffersListProps): JSX.Element {
-  const handleCardMouseEnter = useCallback((id: string) => {
+  const handleCardMouseEnter = useCallback((offerId: string) => {
     if (onCardHover) {
-      onCardHover(id);
+      onCardHover(offerId);
     }
   }, [onCardHover]);
 

@@ -20,10 +20,10 @@ const initialState: ReviewsState = {
 
 export const fetchReviews = createAsyncThunk<ReviewData[], string, { extra: ExtraArgument }>(
   'reviews/fetch',
-  async (id, { extra, signal }) => {
+  async (offerId, { extra, signal }) => {
     const { api } = extra;
-    const { data } = await api.get<ReviewData[]>(`/comments/${id}`, { signal });
-    return data.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    const { data: reviews } = await api.get<ReviewData[]>(`/comments/${offerId}`, { signal });
+    return reviews.sort((firstReview, secondReview) => new Date(secondReview.date).getTime() - new Date(firstReview.date).getTime());
   }
 );
 

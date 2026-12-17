@@ -81,11 +81,11 @@ describe('Маршрутизация приложения', () => {
   });
 
   it('Показывает индикатор загрузки на /favorites до завершения проверки авторизации', async () => {
-    let respondToAuth!: (response: [number]) => void;
-    const authResponse = new Promise<[number]>((resolve) => {
-      respondToAuth = resolve;
+    let respondToAuthorization!: (response: [number]) => void;
+    const authorizationResponse = new Promise<[number]>((resolve) => {
+      respondToAuthorization = resolve;
     });
-    apiMock.onGet('/login').reply(() => authResponse);
+    apiMock.onGet('/login').reply(() => authorizationResponse);
     const { container, store } = renderAt('/favorites');
 
     await waitFor(() => {
@@ -96,7 +96,7 @@ describe('Маршрутизация приложения', () => {
     expect(screen.queryByRole('heading', { name: 'Saved listing' })).not.toBeInTheDocument();
     expect(apiMock.history.get.some(({ url }) => url === '/favorite')).toBe(false);
 
-    respondToAuth([401]);
+    respondToAuthorization([401]);
 
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/login');

@@ -2,12 +2,12 @@ import { render, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { AppRoute, authStatuses } from '../../const';
+import { AppRoute, authorizationStatuses } from '../../const';
 import { makeTestStore } from '../../test-utils/test-store';
-import type { AuthStatus } from '../../types';
+import type { AuthorizationStatus } from '../../types';
 import PrivateRoute from './private-route';
 
-function renderPrivateRoute(authorizationStatus: AuthStatus) {
+function renderPrivateRoute(authorizationStatus: AuthorizationStatus) {
   const state = makeTestStore().getState();
   const store = makeTestStore({ user: { ...state.user, authorizationStatus } });
 
@@ -25,20 +25,20 @@ function renderPrivateRoute(authorizationStatus: AuthStatus) {
 
 describe('Приватный маршрут', () => {
   it('Показывает защищённую страницу авторизованному пользователю', () => {
-    renderPrivateRoute(authStatuses.auth);
+    renderPrivateRoute(authorizationStatuses.authorized);
 
     expect(screen.getByRole('heading', { name: 'Saved listing' })).toBeInTheDocument();
   });
 
   it('Перенаправляет гостя на страницу входа', async () => {
-    renderPrivateRoute(authStatuses.noAuth);
+    renderPrivateRoute(authorizationStatuses.unauthorized);
 
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Saved listing' })).not.toBeInTheDocument();
   });
 
   it('Показывает индикатор до определения статуса авторизации', () => {
-    const { container } = renderPrivateRoute(authStatuses.unknown);
+    const { container } = renderPrivateRoute(authorizationStatuses.unknown);
 
     expect(container.querySelector('.spinner')).toBeInTheDocument();
     expect(screen.queryByRole('heading')).not.toBeInTheDocument();

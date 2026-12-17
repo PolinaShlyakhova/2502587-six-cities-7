@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { useAppDispatch } from '../../store/hooks';
 import { fetchOffers } from '../../store/slices/offers-slice';
-import { checkAuth } from '../../store/slices/user-slice';
+import { checkAuthorization } from '../../store/slices/user-slice';
 import MainPage from '../main-page/main-page';
 import NotFoundPage from '../not-found-page/not-found-page';
 import LoginPage from '../login-page/login-page';
@@ -16,7 +16,7 @@ function App(): JSX.Element {
 
   useEffect(() => {
     dispatch(fetchOffers());
-    dispatch(checkAuth());
+    dispatch(checkAuthorization());
   }, [dispatch]);
 
   return (

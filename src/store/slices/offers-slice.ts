@@ -54,10 +54,10 @@ export const fetchOffers = createAsyncThunk<Offer[], undefined, { extra: ExtraAr
 
 export const fetchOfferDetails = createAsyncThunk<FullOffer, string, { extra: ExtraArgument; rejectValue: string }>(
   'offer/fetchDetails',
-  async (id, { extra, rejectWithValue, signal }) => {
+  async (offerId, { extra, rejectWithValue, signal }) => {
     try {
       const { api } = extra;
-      const { data } = await api.get<FullOffer>(`/offers/${id}`, { signal });
+      const { data } = await api.get<FullOffer>(`/offers/${offerId}`, { signal });
       return data;
     } catch (error) {
       const axiosError = error as AxiosError;
@@ -71,9 +71,9 @@ export const fetchOfferDetails = createAsyncThunk<FullOffer, string, { extra: Ex
 
 export const fetchNearbyOffers = createAsyncThunk<Offer[], string, { extra: ExtraArgument }>(
   'offer/fetchNearby',
-  async (id, { extra, signal }) => {
+  async (offerId, { extra, signal }) => {
     const { api } = extra;
-    const { data } = await api.get<Offer[]>(`/offers/${id}/nearby`, { signal });
+    const { data } = await api.get<Offer[]>(`/offers/${offerId}/nearby`, { signal });
     return data;
   }
 );
@@ -177,11 +177,11 @@ const offersSlice = createSlice({
         }
 
         if (updatedOffer.isFavorite) {
-          if (!state.favoriteOffers.some((o) => o.id === updatedOffer.id)) {
+          if (!state.favoriteOffers.some((favoriteOffer) => favoriteOffer.id === updatedOffer.id)) {
             state.favoriteOffers.push(updatedOffer);
           }
         } else {
-          state.favoriteOffers = state.favoriteOffers.filter((o) => o.id !== updatedOffer.id);
+          state.favoriteOffers = state.favoriteOffers.filter((favoriteOffer) => favoriteOffer.id !== updatedOffer.id);
         }
       })
       .addCase(fetchFavorites.pending, (state) => {
@@ -202,12 +202,12 @@ const offersSlice = createSlice({
 export const selectSortedOffers = createSelector(
   [(state: { offers: OffersState }) => state.offers.offers, (state: { offers: OffersState }) => state.offers.city, (state: { offers: OffersState }) => state.offers.sortType],
   (offers, city, sortType) => {
-    const filtered = offers.filter((offer) => offer.city.name === city.name);
-    return [...filtered].sort((a, b) => {
+    const cityOffers = offers.filter((offer) => offer.city.name === city.name);
+    return [...cityOffers].sort((firstOffer, secondOffer) => {
       switch (sortType) {
-        case 'price-low': return a.price - b.price;
-        case 'price-high': return b.price - a.price;
-        case 'rating': return b.rating - a.rating;
+        case 'price-low': return firstOffer.price - secondOffer.price;
+        case 'price-high': return secondOffer.price - firstOffer.price;
+        case 'rating': return secondOffer.rating - firstOffer.rating;
         default: return 0;
       }
     });

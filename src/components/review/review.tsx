@@ -5,8 +5,8 @@ type ReviewProps = {
 };
 
 function Review({ review: { user, comment, date, rating } }: ReviewProps): JSX.Element {
-  const dateObj = new Date(date);
-  const formattedDate = dateObj.toLocaleString('en-US', {
+  const reviewDate = new Date(date);
+  const formattedDate = reviewDate.toLocaleString('en-US', {
     month: 'long',
     year: 'numeric',
   });

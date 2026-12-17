@@ -1,26 +1,26 @@
 import { createSlice, createAsyncThunk, type PayloadAction } from '@reduxjs/toolkit';
 import type { AxiosInstance, AxiosError } from 'axios';
-import { authStatuses } from '../../const';
-import type { AuthStatus, UserData } from '../../types';
+import { authorizationStatuses } from '../../const';
+import type { AuthorizationStatus, UserData } from '../../types';
 
 type ExtraArgument = { api: AxiosInstance };
-type AuthData = { email: string; password: string };
+type Credentials = { email: string; password: string };
 
 export type UserState = {
-  authorizationStatus: AuthStatus;
+  authorizationStatus: AuthorizationStatus;
   user: UserData | null;
-  authError: string | null;
+  authorizationError: string | null;
 };
 
 const initialState: UserState = {
-  authorizationStatus: authStatuses.unknown,
+  authorizationStatus: authorizationStatuses.unknown,
   user: null,
-  authError: null,
+  authorizationError: null,
 };
 
 export const login = createAsyncThunk<
   UserData,
-  AuthData,
+  Credentials,
   { extra: ExtraArgument; rejectValue: string }
 >(
   'user/login',
@@ -38,7 +38,7 @@ export const login = createAsyncThunk<
   }
 );
 
-export const checkAuth = createAsyncThunk<UserData, undefined, { extra: ExtraArgument }>(
+export const checkAuthorization = createAsyncThunk<UserData, undefined, { extra: ExtraArgument }>(
   'user/checkAuth',
   async (...[, { extra }]) => {
     const { api } = extra;
@@ -51,32 +51,32 @@ const userSlice = createSlice({
   name: 'user',
   initialState,
   reducers: {
-    requireAuthorization(state, action: PayloadAction<AuthStatus>) {
+    requireAuthorization(state, action: PayloadAction<AuthorizationStatus>) {
       state.authorizationStatus = action.payload;
     },
     logout(state) {
-      state.authorizationStatus = authStatuses.noAuth;
+      state.authorizationStatus = authorizationStatuses.unauthorized;
       state.user = null;
     },
   },
   extraReducers: (builder) => {
     builder
       .addCase(login.pending, (state) => {
-        state.authError = null;
+        state.authorizationError = null;
       })
       .addCase(login.fulfilled, (state, action) => {
         state.user = action.payload;
-        state.authorizationStatus = authStatuses.auth;
+        state.authorizationStatus = authorizationStatuses.authorized;
       })
       .addCase(login.rejected, (state, action) => {
-        state.authError = action.payload || 'Ошибка авторизации';
+        state.authorizationError = action.payload || 'Ошибка авторизации';
       })
-      .addCase(checkAuth.fulfilled, (state, action) => {
+      .addCase(checkAuthorization.fulfilled, (state, action) => {
         state.user = action.payload;
-        state.authorizationStatus = authStatuses.auth;
+        state.authorizationStatus = authorizationStatuses.authorized;
       })
-      .addCase(checkAuth.rejected, (state) => {
-        state.authorizationStatus = authStatuses.noAuth;
+      .addCase(checkAuthorization.rejected, (state) => {
+        state.authorizationStatus = authorizationStatuses.unauthorized;
       });
   },
 });

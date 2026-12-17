@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fullOffer, newerReview, offer, otherOffer, review, user } from '../test-utils/fixtures';
 import { fetchFavorites, fetchNearbyOffers, fetchOfferDetails, fetchOffers, toggleFavorite } from './slices/offers-slice';
 import { fetchReviews, postReview } from './slices/reviews-slice';
-import { checkAuth } from './slices/user-slice';
+import { checkAuthorization } from './slices/user-slice';
 
 const api = axios.create();
 const dispatch = vi.fn();
@@ -140,16 +140,16 @@ describe('Асинхронные операции', () => {
   it('Возвращает данные текущего пользователя после проверки авторизации', async () => {
     apiMock.onGet('/login').reply(200, user);
 
-    const action = await checkAuth()(dispatch, getState, extra);
+    const action = await checkAuthorization()(dispatch, getState, extra);
 
-    expect(action).toMatchObject({ type: checkAuth.fulfilled.type, payload: user });
+    expect(action).toMatchObject({ type: checkAuthorization.fulfilled.type, payload: user });
   });
 
   it('Возвращает ошибку проверки авторизации при ответе HTTP 401', async () => {
     apiMock.onGet('/login').reply(401);
 
-    const action = await checkAuth()(dispatch, getState, extra);
+    const action = await checkAuthorization()(dispatch, getState, extra);
 
-    expect(action).toMatchObject({ type: checkAuth.rejected.type, error: { message: 'Request failed with status code 401' } });
+    expect(action).toMatchObject({ type: checkAuthorization.rejected.type, error: { message: 'Request failed with status code 401' } });
   });
 });

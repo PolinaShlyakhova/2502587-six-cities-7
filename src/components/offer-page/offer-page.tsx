@@ -5,7 +5,7 @@ import type { RootState } from '../../store';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { fetchOfferDetails, fetchNearbyOffers, toggleFavorite } from '../../store/slices/offers-slice';
 import { fetchReviews } from '../../store/slices/reviews-slice';
-import { AppRoute, authStatuses } from '../../const';
+import { AppRoute, authorizationStatuses } from '../../const';
 import Header from '../header/header';
 import ReviewForm from '../review-form/review-form';
 import ReviewsList from '../reviews-list/reviews-list';
@@ -15,7 +15,7 @@ import LoadError from '../load-error/load-error';
 import Spinner from '../spinner/spinner';
 
 function OfferPage() : JSX.Element {
-  const { id } = useParams<{ id: string }>();
+  const { id: offerId } = useParams<{ id: string }>();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
 
@@ -34,20 +34,20 @@ function OfferPage() : JSX.Element {
   const { authorizationStatus } = useAppSelector((state) => state.user);
 
   useEffect(() => {
-    if (!id) {
+    if (!offerId) {
       return;
     }
 
-    const detailsRequest = dispatch(fetchOfferDetails(id));
-    const nearbyRequest = dispatch(fetchNearbyOffers(id));
-    const reviewsRequest = dispatch(fetchReviews(id));
+    const detailsRequest = dispatch(fetchOfferDetails(offerId));
+    const nearbyRequest = dispatch(fetchNearbyOffers(offerId));
+    const reviewsRequest = dispatch(fetchReviews(offerId));
 
     return () => {
       detailsRequest.abort();
       nearbyRequest.abort();
       reviewsRequest.abort();
     };
-  }, [id, dispatch, loadAttempt]);
+  }, [offerId, dispatch, loadAttempt]);
 
   const slicedNearbyOffers = useMemo(() => nearbyOffers.slice(0, 3), [nearbyOffers]);
 
@@ -57,7 +57,7 @@ function OfferPage() : JSX.Element {
       return;
     }
 
-    if (authorizationStatus !== authStatuses.auth) {
+    if (authorizationStatus !== authorizationStatuses.authorized) {
       navigate(AppRoute.login);
       return;
     }
@@ -66,11 +66,11 @@ function OfferPage() : JSX.Element {
     dispatch(toggleFavorite({ offerId: offerDetails.id, status }));
   };
 
-  if (!id || (id === currentOfferId && isOfferNotFound)) {
+  if (!offerId || (offerId === currentOfferId && isOfferNotFound)) {
     return <Navigate to={AppRoute.notFound} replace />;
   }
 
-  if (id !== currentOfferId || isOfferLoading) {
+  if (offerId !== currentOfferId || isOfferLoading) {
     return <Spinner />;
   }
 
@@ -181,7 +181,7 @@ function OfferPage() : JSX.Element {
               </div>
               <section className="offer__reviews reviews">
                 <ReviewsList reviews={reviews} />
-                {authorizationStatus === authStatuses.auth && <ReviewForm offerId={offerDetails.id} />}
+                {authorizationStatus === authorizationStatuses.authorized && <ReviewForm offerId={offerDetails.id} />}
               </section>
             </div>
           </div>

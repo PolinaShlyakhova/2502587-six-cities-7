@@ -24,15 +24,15 @@ type MapProps = {
 };
 
 function Map({ offers, city, selectedOfferId, className = 'cities__map' }: MapProps): JSX.Element {
-  const mapRef = useRef<HTMLDivElement>(null);
-  const mapInstanceRef = useRef<L.Map | null>(null);
-  const markersRef = useRef<Record<string, L.Marker>>({});
+  const mapContainerReference = useRef<HTMLDivElement>(null);
+  const mapInstanceReference = useRef<L.Map | null>(null);
+  const markerReferences = useRef<Record<string, L.Marker>>({});
 
   useEffect(() => {
-    if (mapRef.current !== null && mapInstanceRef.current === null) {
-      mapRef.current.innerHTML = '';
+    if (mapContainerReference.current !== null && mapInstanceReference.current === null) {
+      mapContainerReference.current.innerHTML = '';
 
-      const map = L.map(mapRef.current, {
+      const map = L.map(mapContainerReference.current, {
         center: [city.location.latitude, city.location.longitude],
         zoom: city.location.zoom,
       });
@@ -42,39 +42,39 @@ function Map({ offers, city, selectedOfferId, className = 'cities__map' }: MapPr
         maxZoom: 19,
       }).addTo(map);
 
-      mapInstanceRef.current = map;
+      mapInstanceReference.current = map;
     }
 
     return () => {
-      if (mapInstanceRef.current) {
-        mapInstanceRef.current.remove();
-        mapInstanceRef.current = null;
-        markersRef.current = {};
+      if (mapInstanceReference.current) {
+        mapInstanceReference.current.remove();
+        mapInstanceReference.current = null;
+        markerReferences.current = {};
       }
     };
   }, [city]);
 
   useEffect(() => {
-    const map = mapInstanceRef.current;
+    const map = mapInstanceReference.current;
     if (!map) {
       return;
     }
 
     offers.forEach((offer) => {
-      if (!markersRef.current[offer.id]) {
+      if (!markerReferences.current[offer.id]) {
         const marker = L.marker(
           [offer.location.latitude, offer.location.longitude],
           { icon: defaultIcon }
         ).addTo(map);
 
-        markersRef.current[offer.id] = marker;
+        markerReferences.current[offer.id] = marker;
       }
     });
   }, [offers]);
 
   useEffect(() => {
-    Object.entries(markersRef.current).forEach(([id, marker]) => {
-      if (id === selectedOfferId) {
+    Object.entries(markerReferences.current).forEach(([offerId, marker]) => {
+      if (offerId === selectedOfferId) {
         marker.setIcon(activeIcon);
         marker.setZIndexOffset(1000);
       } else {
@@ -84,7 +84,7 @@ function Map({ offers, city, selectedOfferId, className = 'cities__map' }: MapPr
     });
   }, [selectedOfferId]);
 
-  return <div className={`map ${className}`} ref={mapRef} style={{ height: '100%' }} />;
+  return <div className={`map ${className}`} ref={mapContainerReference} style={{ height: '100%' }} />;
 }
 
 const MemoizedMap = memo(Map);

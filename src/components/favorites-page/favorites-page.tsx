@@ -18,13 +18,13 @@ function FavoritesPage() : JSX.Element {
     dispatch(fetchFavorites());
   }, [dispatch]);
   const offersByCity = useMemo(() => favoriteOffers.reduce<Record<string, Offer[]>>(
-    (acc, offer) => {
+    (cityGroups, offer) => {
       const city = offer.city.name;
-      if (!acc[city]) {
-        acc[city] = [];
+      if (!cityGroups[city]) {
+        cityGroups[city] = [];
       }
-      acc[city].push(offer);
-      return acc;
+      cityGroups[city].push(offer);
+      return cityGroups;
     },
     {}
   ), [favoriteOffers]);

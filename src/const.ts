@@ -28,7 +28,7 @@ export enum AppRoute {
   notFound = '/404',
 }
 
-export const getOfferUrl = (id: string): string => `/offer/${id}`;
+export const getOfferUrl = (offerId: string): string => `/offer/${offerId}`;
 
 export const SORT_TYPES: Record<SortType, string> = {
   'popular': 'Popular',
@@ -37,8 +37,8 @@ export const SORT_TYPES: Record<SortType, string> = {
   'rating': 'Top rated first',
 };
 
-export const authStatuses = {
+export const authorizationStatuses = {
   unknown: 'UNKNOWN',
-  auth: 'AUTH',
-  noAuth: 'NO_AUTH',
+  authorized: 'AUTH',
+  unauthorized: 'NO_AUTH',
 } as const;

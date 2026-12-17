@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { AppRoute, authStatuses, CITIES } from '../const';
+import { AppRoute, authorizationStatuses, CITIES } from '../const';
 import type { RootState } from '../store';
 import { newerReview, offer, otherOffer, review, user } from '../test-utils/fixtures';
 import { makeTestStore } from '../test-utils/test-store';
@@ -85,7 +85,7 @@ describe('Шапка сайта', () => {
   it('Показывает данные пользователя, число избранных предложений и ссылку для выхода', () => {
     const state = makeTestStore().getState();
     renderWithProviders(<Header />, {
-      user: { ...state.user, authorizationStatus: authStatuses.auth, user },
+      user: { ...state.user, authorizationStatus: authorizationStatuses.authorized, user },
       offers: { ...state.offers, favoriteOffers: [{ ...offer, isFavorite: true }] },
     });
 
@@ -100,7 +100,7 @@ describe('Шапка сайта', () => {
 describe('Страница входа', () => {
   it('Показывает форму входа и ошибку авторизации из хранилища', () => {
     const state = makeTestStore().getState();
-    renderWithProviders(<LoginPage />, { user: { ...state.user, authError: 'Неверный логин или пароль' } });
+    renderWithProviders(<LoginPage />, { user: { ...state.user, authorizationError: 'Неверный логин или пароль' } });
 
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     expect(screen.getByPlaceholderText('Email')).toHaveAttribute('type', 'email');
