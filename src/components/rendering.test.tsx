@@ -71,6 +71,7 @@ describe('Страница пустого избранного', () => {
     const logoLinks = screen.getAllByRole('link', { name: '6 cities logo' });
     expect(logoLinks).toHaveLength(2);
     logoLinks.forEach((link) => expect(link).toHaveAttribute('href', AppRoute.Main));
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', AppRoute.Login);
   });
 });
 
@@ -126,6 +127,8 @@ describe('Страница предложения для гостя', () => {
     expect(screen.getByRole('heading', { name: 'Beautiful & luxurious studio at great location' })).toBeInTheDocument();
     expect(screen.getAllByRole('img', { name: 'Photo studio' })).toHaveLength(6);
     expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Wood and stone place' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Wood and stone place' })).not.toBeInTheDocument();
   });
 });
 

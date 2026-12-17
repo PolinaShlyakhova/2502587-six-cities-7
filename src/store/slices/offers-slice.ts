@@ -44,8 +44,8 @@ export const fetchOffers = createAsyncThunk<Offer[], undefined, { extra: ExtraAr
   async (...[, { extra, rejectWithValue }]) => {
     try {
       const { api } = extra;
-      const { data } = await api.get<Offer[]>('/offers');
-      return data;
+      const { data: offers } = await api.get<Offer[]>('/offers');
+      return offers;
     } catch {
       return rejectWithValue('Не удалось загрузить предложения. Проверьте соединение.');
     }
@@ -73,8 +73,8 @@ export const fetchNearbyOffers = createAsyncThunk<Offer[], string, { extra: Extr
   'offer/fetchNearby',
   async (offerId, { extra, signal }) => {
     const { api } = extra;
-    const { data } = await api.get<Offer[]>(`/offers/${offerId}/nearby`, { signal });
-    return data;
+    const { data: nearbyOffers } = await api.get<Offer[]>(`/offers/${offerId}/nearby`, { signal });
+    return nearbyOffers;
   }
 );
 
@@ -100,8 +100,8 @@ export const fetchFavorites = createAsyncThunk<Offer[], undefined, { extra: Extr
   async (...[, { extra, rejectWithValue }]) => {
     try {
       const { api } = extra;
-      const { data } = await api.get<Offer[]>('/favorite');
-      return data;
+      const { data: favoriteOffers } = await api.get<Offer[]>('/favorite');
+      return favoriteOffers;
     } catch {
       return rejectWithValue('Не удалось загрузить избранное.');
     }

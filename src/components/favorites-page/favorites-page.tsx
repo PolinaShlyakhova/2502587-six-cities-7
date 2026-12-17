@@ -4,7 +4,7 @@ import PlaceCard from '../place-card/place-card';
 import Header from '../header/header';
 import LoadError from '../load-error/load-error';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
-import { fetchFavorites } from '../../store/slices/offers-slice';
+import { changeCity, fetchFavorites } from '../../store/slices/offers-slice';
 import Spinner from '../spinner/spinner';
 import { AppRoute } from '../../const';
 import type { Offer } from '../../types';
@@ -61,9 +61,13 @@ function FavoritesPage() : JSX.Element {
                 <li className="favorites__locations-items" key={city}>
                   <div className="favorites__locations locations locations--current">
                     <div className="locations__item">
-                      <a className="locations__item-link" href="#">
+                      <Link
+                        className="locations__item-link"
+                        to={AppRoute.Main}
+                        onClick={() => dispatch(changeCity(cityOffers[0].city))}
+                      >
                         <span>{city}</span>
-                      </a>
+                      </Link>
                     </div>
                   </div>
                   <div className="favorites__places">

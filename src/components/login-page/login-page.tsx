@@ -1,9 +1,10 @@
 import { useState, type FormEvent, type ChangeEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import Header from '../header/header';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { login } from '../../store/slices/user-slice';
-import { AppRoute } from '../../const';
+import { changeCity } from '../../store/slices/offers-slice';
+import { AppRoute, CITIES } from '../../const';
 
 function LoginPage() : JSX.Element {
   const dispatch = useAppDispatch();
@@ -18,6 +19,13 @@ function LoginPage() : JSX.Element {
 
   const handlePasswordChange = (evt: ChangeEvent<HTMLInputElement>) => {
     setPassword(evt.target.value);
+  };
+
+  const handleCityClick = () => {
+    const city = CITIES.find(({ name }) => name === 'Amsterdam');
+    if (city) {
+      dispatch(changeCity(city));
+    }
   };
 
   const handleSubmit = (evt: FormEvent<HTMLFormElement>) => {
@@ -44,7 +52,7 @@ function LoginPage() : JSX.Element {
           <section className="login">
             <h1 className="login__title">Sign in</h1>
             {authorizationError && <p className="login__error">{authorizationError}</p>}
-            <form className="login__form form" action="#" method="post" onSubmit={handleSubmit}>
+            <form className="login__form form" onSubmit={handleSubmit}>
               <div className="login__input-wrapper form__input-wrapper">
                 <label className="visually-hidden">E-mail</label>
                 <input
@@ -76,9 +84,9 @@ function LoginPage() : JSX.Element {
           </section>
           <section className="locations locations--login locations--current">
             <div className="locations__item">
-              <a className="locations__item-link" href="#">
+              <Link className="locations__item-link" to={AppRoute.Main} onClick={handleCityClick}>
                 <span>Amsterdam</span>
-              </a>
+              </Link>
             </div>
           </section>
         </div>
