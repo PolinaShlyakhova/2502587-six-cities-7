@@ -24,6 +24,10 @@ function MainPage(): JSX.Element {
     dispatch(changeCity(newCity));
   }, [dispatch]);
 
+  const handleRetryButtonClick = () => {
+    dispatch(fetchOffers());
+  };
+
   if (isOffersLoading || offersError) {
     return (
       <div className="page page--gray page--main">
@@ -33,9 +37,7 @@ function MainPage(): JSX.Element {
             ? (
               <LoadError
                 message={offersError}
-                onRetry={() => {
-                  dispatch(fetchOffers());
-                }}
+                onRetry={handleRetryButtonClick}
               />
             )
             : <Spinner />}

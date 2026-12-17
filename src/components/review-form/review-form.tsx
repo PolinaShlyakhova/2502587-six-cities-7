@@ -26,7 +26,7 @@ function ReviewForm({ offerId }: ReviewFormProps): JSX.Element {
 
   const isValid = rating > 0 && review.trim().length >= 50 && review.trim().length <= 300;
 
-  const handleSubmit = (evt: FormEvent<HTMLFormElement>) => {
+  const handleReviewFormSubmit = (evt: FormEvent<HTMLFormElement>) => {
     evt.preventDefault();
 
     if (isValid) {
@@ -42,7 +42,7 @@ function ReviewForm({ offerId }: ReviewFormProps): JSX.Element {
   };
 
   return (
-    <form className="reviews__form form" onSubmit={handleSubmit}>
+    <form className="reviews__form form" onSubmit={handleReviewFormSubmit}>
       <label className="reviews__label form__label" htmlFor="review">
         Your review
       </label>

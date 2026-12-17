@@ -66,6 +66,10 @@ function OfferPage() : JSX.Element {
     dispatch(toggleFavorite({ offerId: offerDetails.id, status }));
   };
 
+  const handleRetryButtonClick = () => {
+    setLoadAttempt((attempt) => attempt + 1);
+  };
+
   if (!offerId || (offerId === currentOfferId && isOfferNotFound)) {
     return <Navigate to={AppRoute.NotFound} replace />;
   }
@@ -81,7 +85,7 @@ function OfferPage() : JSX.Element {
         <main className="page__main container">
           <LoadError
             message="Не удалось загрузить предложение."
-            onRetry={() => setLoadAttempt((attempt) => attempt + 1)}
+            onRetry={handleRetryButtonClick}
           />
         </main>
       </div>

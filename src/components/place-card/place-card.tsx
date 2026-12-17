@@ -39,10 +39,14 @@ function PlaceCard({offer, variant = 'cities', isActive = false, onMouseEnter, o
     dispatch(toggleFavorite({ offerId, status }));
   };
 
+  const handleCardMouseEnter = () => {
+    onMouseEnter?.(offerId);
+  };
+
   return (
     <article
       className={classNames(cardClass, { 'place-card--active': isActive })}
-      onMouseEnter={() => onMouseEnter?.(offerId)}
+      onMouseEnter={handleCardMouseEnter}
       onMouseLeave={onMouseLeave}
     >
       {isPremium && (

@@ -30,6 +30,10 @@ function FavoritesPage() : JSX.Element {
     {}
   ), [favoriteOffers]);
 
+  const handleRetryButtonClick = () => {
+    dispatch(fetchFavorites());
+  };
+
   if (isFavoritesLoading || favoritesError) {
     return (
       <div className="page">
@@ -39,9 +43,7 @@ function FavoritesPage() : JSX.Element {
             ? (
               <LoadError
                 message={favoritesError}
-                onRetry={() => {
-                  dispatch(fetchFavorites());
-                }}
+                onRetry={handleRetryButtonClick}
               />
             )
             : <Spinner />}
@@ -69,7 +71,9 @@ function FavoritesPage() : JSX.Element {
                       <Link
                         className="locations__item-link"
                         to={AppRoute.Main}
-                        onClick={() => dispatch(changeCity(cityOffers[0].city))}
+                        onClick={function handleCityLinkClick() {
+                          dispatch(changeCity(cityOffers[0].city));
+                        }}
                       >
                         <span>{city}</span>
                       </Link>

@@ -3,11 +3,11 @@ type LoadErrorProps = {
   onRetry: () => void;
 };
 
-function LoadError({ message, onRetry }: LoadErrorProps): JSX.Element {
+function LoadError({ message, onRetry: handleRetryButtonClick }: LoadErrorProps): JSX.Element {
   return (
     <div>
       <p role="alert">{message}</p>
-      <button type="button" className="button form__submit" onClick={onRetry}>Повторить</button>
+      <button type="button" className="button form__submit" onClick={handleRetryButtonClick}>Повторить</button>
     </div>
   );
 }

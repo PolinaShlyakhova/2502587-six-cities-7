@@ -10,9 +10,8 @@ function SortingOptions(): JSX.Element {
   const dispatch = useAppDispatch();
   const currentSort = useAppSelector((state) => state.offers.sortType) ;
 
-  const handleSortClick = (type: SortType) => {
-    dispatch(changeSortType(type));
-    setIsOpen(false);
+  const handleSortMenuClick = () => {
+    setIsOpen((open) => !open);
   };
 
   return (
@@ -21,7 +20,7 @@ function SortingOptions(): JSX.Element {
       <span
         className="places__sorting-type"
         tabIndex={0}
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={handleSortMenuClick}
       >
         {SORT_TYPES[currentSort]}
         <svg className="places__sorting-arrow" width="7" height="4">
@@ -41,7 +40,10 @@ function SortingOptions(): JSX.Element {
               'places__option--active': type === currentSort,
             })}
             tabIndex={0}
-            onClick={() => handleSortClick(type)}
+            onClick={function handleSortOptionClick() {
+              dispatch(changeSortType(type));
+              setIsOpen(false);
+            }}
           >
             {SORT_TYPES[type]}
           </li>
