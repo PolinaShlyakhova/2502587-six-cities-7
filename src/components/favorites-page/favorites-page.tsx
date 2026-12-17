@@ -7,7 +7,7 @@ import LoadError from '../load-error/load-error';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
 import { changeCity, fetchFavorites } from '../../store/slices/offers-slice';
 import Spinner from '../spinner/spinner';
-import { AppRoute } from '../../const';
+import { AppRoute, PlaceCardVariant } from '../../const';
 import type { Offer } from '../../types';
 
 function FavoritesPage() : JSX.Element {
@@ -81,7 +81,7 @@ function FavoritesPage() : JSX.Element {
                   </div>
                   <div className="favorites__places">
                     {cityOffers.map((offer) => (
-                      <PlaceCard key={offer.id} offer={offer} variant="favorites"/>
+                      <PlaceCard key={offer.id} offer={offer} variant={PlaceCardVariant.Favorites}/>
                     ))}
                   </div>
                 </li>

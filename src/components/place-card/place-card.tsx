@@ -3,25 +3,29 @@ import { Link, useNavigate } from 'react-router-dom';
 import classNames from 'classnames';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { toggleFavorite } from '../../store/slices/offers-slice';
-import { getOfferUrl, AppRoute, AuthorizationStatus } from '../../const';
+import { getOfferUrl, AppRoute, AuthorizationStatus, FavoriteStatus, PlaceCardVariant, RATING_PERCENT_PER_POINT } from '../../const';
 import type { Offer } from '../../types';
+
+const CardImageSize = {
+  Standard: { width: 260, height: 200 },
+  Favorites: { width: 150, height: 110 },
+} as const;
 
 type PlaceCardProps = {
   offer: Offer;
-  variant?: 'cities' | 'near-places' | 'favorites';
+  variant?: PlaceCardVariant;
   isActive?: boolean;
   onMouseEnter?: (offerId: string) => void;
   onMouseLeave?: () => void;
 };
 
-function PlaceCard({offer, variant = 'cities', isActive = false, onMouseEnter, onMouseLeave,}: PlaceCardProps) : JSX.Element {
+function PlaceCard({offer, variant = PlaceCardVariant.Cities, isActive = false, onMouseEnter, onMouseLeave,}: PlaceCardProps) : JSX.Element {
   const {id: offerId, title, type, price, isPremium, isFavorite, rating, previewImage} = offer;
   const offerUrl = getOfferUrl(offerId);
 
   const cardClass = `${variant}__card place-card`;
   const imageWrapperClass = `${variant}__image-wrapper place-card__image-wrapper`;
-  const imageWidth = variant === 'favorites' ? 150 : 260;
-  const imageHeight = variant === 'favorites' ? 110 : 200;
+  const { width: imageWidth, height: imageHeight } = variant === PlaceCardVariant.Favorites ? CardImageSize.Favorites : CardImageSize.Standard;
 
   const { authorizationStatus } = useAppSelector((state) => state.user);
   const dispatch = useAppDispatch();
@@ -35,7 +39,7 @@ function PlaceCard({offer, variant = 'cities', isActive = false, onMouseEnter, o
       return;
     }
 
-    const status = isFavorite ? 0 : 1;
+    const status = isFavorite ? FavoriteStatus.Remove : FavoriteStatus.Add;
     dispatch(toggleFavorite({ offerId, status }));
   };
 
@@ -82,7 +86,7 @@ function PlaceCard({offer, variant = 'cities', isActive = false, onMouseEnter, o
         </div>
         <div className="place-card__rating rating">
           <div className="place-card__stars rating__stars">
-            <span style={{ width: `${rating * 20}%` }}></span>
+            <span style={{ width: `${rating * RATING_PERCENT_PER_POINT}%` }}></span>
             <span className="visually-hidden">Rating</span>
           </div>
         </div>

@@ -1,10 +1,16 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import type { AxiosInstance, AxiosError } from 'axios';
-import { AuthorizationStatus } from '../../const';
+import type { AxiosError } from 'axios';
+import type { ApiRequestConfig, ApiRequestErrorConfig } from '../../api';
+import { ApiRoute, AuthorizationStatus, TOKEN_NAME } from '../../const';
 import type { UserData } from '../../types';
 
-type ExtraArgument = { api: AxiosInstance };
 type Credentials = { email: string; password: string };
+type LoginResponse = UserData & { token: string };
+type LoginErrorDetail = { property: string; messages: string[] };
+type LoginErrorResponse = {
+  message: string;
+  details?: LoginErrorDetail[];
+};
 
 type UserState = {
   authorizationStatus: AuthorizationStatus;
@@ -21,28 +27,28 @@ const INITIAL_STATE: UserState = {
 export const login = createAsyncThunk<
   UserData,
   Credentials,
-  { extra: ExtraArgument; rejectValue: string }
+  ApiRequestErrorConfig
 >(
   'user/login',
   async ({ email, password }, { extra, rejectWithValue }) => {
     try {
       const { api } = extra;
-      const { data } = await api.post<UserData & { token: string }>('/login', { email, password });
-      localStorage.setItem('six-cities-token', data.token);
+      const { data } = await api.post<LoginResponse>(ApiRoute.Login, { email, password });
+      localStorage.setItem(TOKEN_NAME, data.token);
       return data;
     } catch (error) {
-      const axiosError = error as AxiosError<{ message: string; details?: { property: string; messages: string[] }[] }>;
+      const axiosError = error as AxiosError<LoginErrorResponse>;
       const detailMessage = axiosError.response?.data?.details?.[0]?.messages?.[0];
       return rejectWithValue(detailMessage || axiosError.response?.data?.message || 'Неверный логин или пароль');
     }
   }
 );
 
-export const checkAuthorization = createAsyncThunk<UserData, undefined, { extra: ExtraArgument }>(
+export const checkAuthorization = createAsyncThunk<UserData, undefined, ApiRequestConfig>(
   'user/checkAuth',
   async (...[, { extra }]) => {
     const { api } = extra;
-    const { data } = await api.get<UserData>('/login');
+    const { data } = await api.get<UserData>(ApiRoute.Login);
     return data;
   }
 );

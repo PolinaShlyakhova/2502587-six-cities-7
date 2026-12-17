@@ -1,20 +1,26 @@
 import { useEffect, useRef, memo } from 'react';
 import L from 'leaflet';
 import type { Offer, City } from '../../types';
-import { ICON_SIZE, ICON_ANCHOR } from '../../const';
+import { MarkerGeometry } from '../../const';
 import 'leaflet/dist/leaflet.css';
 
-const DEFAULT_ICON = L.icon({
-  iconUrl: '/img/pin.svg',
-  iconSize: ICON_SIZE,
-  iconAnchor: ICON_ANCHOR,
-});
+const TileLayer = {
+  Url: 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
+  Attribution: '&copy; OpenStreetMap contributors',
+  MaxZoom: 19,
+} as const;
 
-const ACTIVE_ICON = L.icon({
-  iconUrl: '/img/pin-active.svg',
-  iconSize: ICON_SIZE,
-  iconAnchor: ICON_ANCHOR,
-});
+const ACTIVE_MARKER_Z_INDEX_OFFSET = 1000;
+
+const markerIconOptions = {
+  iconSize: L.point(...MarkerGeometry.Size),
+  iconAnchor: L.point(...MarkerGeometry.Anchor),
+};
+
+const MarkerIcon = {
+  Default: L.icon({ ...markerIconOptions, iconUrl: '/img/pin.svg' }),
+  Active: L.icon({ ...markerIconOptions, iconUrl: '/img/pin-active.svg' }),
+} as const;
 
 type MapProps = {
   offers: Offer[];
@@ -37,9 +43,9 @@ function Map({ offers, city, selectedOfferId, className = 'cities__map' }: MapPr
         zoom: city.location.zoom,
       });
 
-      L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors',
-        maxZoom: 19,
+      L.tileLayer(TileLayer.Url, {
+        attribution: TileLayer.Attribution,
+        maxZoom: TileLayer.MaxZoom,
       }).addTo(map);
 
       mapInstanceReference.current = map;
@@ -64,7 +70,7 @@ function Map({ offers, city, selectedOfferId, className = 'cities__map' }: MapPr
       if (!markerReferences.current[offer.id]) {
         const marker = L.marker(
           [offer.location.latitude, offer.location.longitude],
-          { icon: DEFAULT_ICON }
+          { icon: MarkerIcon.Default }
         ).addTo(map);
 
         markerReferences.current[offer.id] = marker;
@@ -75,10 +81,10 @@ function Map({ offers, city, selectedOfferId, className = 'cities__map' }: MapPr
   useEffect(() => {
     Object.entries(markerReferences.current).forEach(([offerId, marker]) => {
       if (offerId === selectedOfferId) {
-        marker.setIcon(ACTIVE_ICON);
-        marker.setZIndexOffset(1000);
+        marker.setIcon(MarkerIcon.Active);
+        marker.setZIndexOffset(ACTIVE_MARKER_Z_INDEX_OFFSET);
       } else {
-        marker.setIcon(DEFAULT_ICON);
+        marker.setIcon(MarkerIcon.Default);
         marker.setZIndexOffset(0);
       }
     });

@@ -4,6 +4,11 @@ import { postReview } from '../../store/slices/reviews-slice';
 import type { Rating } from '../../types';
 import { RATING_OPTIONS } from '../../const';
 
+const ReviewLength = {
+  Minimum: 50,
+  Maximum: 300,
+} as const;
+
 type ReviewFormProps = {
   offerId: string;
 };
@@ -24,7 +29,8 @@ function ReviewForm({ offerId }: ReviewFormProps): JSX.Element {
     setReview(evt.target.value);
   };
 
-  const isValid = rating > 0 && review.trim().length >= 50 && review.trim().length <= 300;
+  const commentLength = review.trim().length;
+  const isValid = rating > 0 && commentLength >= ReviewLength.Minimum && commentLength <= ReviewLength.Maximum;
 
   const handleReviewFormSubmit = (evt: FormEvent<HTMLFormElement>) => {
     evt.preventDefault();
@@ -86,7 +92,7 @@ function ReviewForm({ offerId }: ReviewFormProps): JSX.Element {
         <p className="reviews__help">
           To submit review please make sure to set{' '}
           <span className="reviews__star">rating</span> and describe your stay
-          with at least <b className="reviews__text-amount">50 characters</b>.
+          with at least <b className="reviews__text-amount">{ReviewLength.Minimum} characters</b>.
         </p>
 
         {reviewError && (

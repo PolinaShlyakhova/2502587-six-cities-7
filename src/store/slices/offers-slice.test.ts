@@ -76,7 +76,7 @@ describe('Редьюсер предложений', () => {
   it.each([
     ['NOT_FOUND', true],
     ['ERROR', false],
-  ])('Обрабатывает ошибку загрузки предложения с причиной %s', (reason, isOfferNotFound) => {
+  ] as const)('Обрабатывает ошибку загрузки предложения с причиной %s', (reason, isOfferNotFound) => {
     const state = { ...initialState, isOfferLoading: true };
     expect(reducer(state, fetchOfferDetails.rejected(error, requestId, offer.id, reason))).toEqual({
       ...initialState, currentOfferId: offer.id, isOfferNotFound,

@@ -1,10 +1,11 @@
 import { useCallback, memo } from 'react';
 import PlaceCard from '../place-card/place-card';
 import type { Offer } from '../../types';
+import { PlaceCardVariant } from '../../const';
 
 type OffersListProps = {
   offers: Offer[];
-  variant?: 'cities' | 'near-places' | 'favorites';
+  variant?: PlaceCardVariant;
   className?: string;
   activeOfferId?: string | null;
   onCardHover?: (offerId: string | null) => void;
@@ -12,7 +13,7 @@ type OffersListProps = {
 
 function OffersList({
   offers,
-  variant = 'cities',
+  variant = PlaceCardVariant.Cities,
   className = 'cities__places-list places__list tabs__content',
   activeOfferId,
   onCardHover

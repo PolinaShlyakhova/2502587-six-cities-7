@@ -4,7 +4,9 @@ import Header from '../header/header';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { login } from '../../store/slices/user-slice';
 import { changeCity } from '../../store/slices/offers-slice';
-import { AppRoute, CITIES } from '../../const';
+import { AppRoute, CITIES, CityName } from '../../const';
+
+const PASSWORD_PATTERN = '^(?=.*[a-zA-Z])(?=.*\\d).+$';
 
 function LoginPage() : JSX.Element {
   const dispatch = useAppDispatch();
@@ -22,7 +24,7 @@ function LoginPage() : JSX.Element {
   };
 
   const handleCityClick = () => {
-    const city = CITIES.find(({ name }) => name === 'Amsterdam');
+    const city = CITIES.find(({ name }) => name === CityName.Amsterdam);
     if (city) {
       dispatch(changeCity(city));
     }
@@ -73,7 +75,7 @@ function LoginPage() : JSX.Element {
                   name="password"
                   placeholder="Password"
                   required
-                  pattern="^(?=.*[a-zA-Z])(?=.*\d).+$"
+                  pattern={PASSWORD_PATTERN}
                   title="Пароль должен содержать хотя бы одну букву и одну цифру"
                   value={password}
                   onChange={handlePasswordChange}
@@ -85,7 +87,7 @@ function LoginPage() : JSX.Element {
           <section className="locations locations--login locations--current">
             <div className="locations__item">
               <Link className="locations__item-link" to={AppRoute.Main} onClick={handleCityClick}>
-                <span>Amsterdam</span>
+                <span>{CityName.Amsterdam}</span>
               </Link>
             </div>
           </section>

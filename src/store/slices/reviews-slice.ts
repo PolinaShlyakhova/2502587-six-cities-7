@@ -1,8 +1,9 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import type { AxiosInstance } from 'axios';
+import type { ApiRequestConfig, ApiRequestErrorConfig } from '../../api';
+import { ApiRoute } from '../../const';
 import type { ReviewData } from '../../types';
 
-type ExtraArgument = { api: AxiosInstance };
+type ReviewSubmission = { offerId: string; comment: string; rating: number };
 
 type ReviewsState = {
   reviews: ReviewData[];
@@ -18,25 +19,25 @@ const INITIAL_STATE: ReviewsState = {
   postRequestId: null,
 };
 
-export const fetchReviews = createAsyncThunk<ReviewData[], string, { extra: ExtraArgument }>(
+export const fetchReviews = createAsyncThunk<ReviewData[], string, ApiRequestConfig>(
   'reviews/fetch',
   async (offerId, { extra, signal }) => {
     const { api } = extra;
-    const { data: reviews } = await api.get<ReviewData[]>(`/comments/${offerId}`, { signal });
+    const { data: reviews } = await api.get<ReviewData[]>(`${ApiRoute.Comments}/${offerId}`, { signal });
     return reviews.sort((firstReview, secondReview) => new Date(secondReview.date).getTime() - new Date(firstReview.date).getTime());
   }
 );
 
 export const postReview = createAsyncThunk<
   ReviewData,
-  { offerId: string; comment: string; rating: number },
-  { extra: ExtraArgument; rejectValue: string }
+  ReviewSubmission,
+  ApiRequestErrorConfig
 >(
   'reviews/post',
   async ({ offerId, comment, rating }, { extra, rejectWithValue }) => {
     try {
       const { api } = extra;
-      const { data } = await api.post<ReviewData>(`/comments/${offerId}`, { comment, rating });
+      const { data } = await api.post<ReviewData>(`${ApiRoute.Comments}/${offerId}`, { comment, rating });
       return data;
     } catch {
       return rejectWithValue('Не удалось отправить отзыв');

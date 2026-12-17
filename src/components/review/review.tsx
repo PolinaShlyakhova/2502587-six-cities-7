@@ -1,4 +1,5 @@
 import type { ReviewData } from '../../types';
+import { RATING_PERCENT_PER_POINT } from '../../const';
 
 type ReviewProps = {
   review: ReviewData;
@@ -28,7 +29,7 @@ function Review({ review: { user, comment, date, rating } }: ReviewProps): JSX.E
       <div className="reviews__info">
         <div className="reviews__rating rating">
           <div className="reviews__stars rating__stars">
-            <span style={{ width: `${rating * 20}%` }}></span>
+            <span style={{ width: `${rating * RATING_PERCENT_PER_POINT}%` }}></span>
             <span className="visually-hidden">Rating</span>
           </div>
         </div>

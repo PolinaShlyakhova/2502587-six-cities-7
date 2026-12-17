@@ -2,7 +2,7 @@ import { memo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
 import { logout } from '../../store/slices/user-slice';
-import { AppRoute, AuthorizationStatus } from '../../const';
+import { AppRoute, AuthorizationStatus, TOKEN_NAME } from '../../const';
 
 function Header(): JSX.Element {
   const dispatch = useAppDispatch();
@@ -10,7 +10,7 @@ function Header(): JSX.Element {
   const favoriteCount = useAppSelector((state) => state.offers.favoriteOffers.length);
 
   const handleLogoutClick = useCallback(() => {
-    localStorage.removeItem('six-cities-token');
+    localStorage.removeItem(TOKEN_NAME);
     dispatch(logout());
   }, [dispatch]);
 

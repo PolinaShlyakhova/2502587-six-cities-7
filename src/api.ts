@@ -1,18 +1,24 @@
 import axios, { type AxiosInstance, type AxiosError } from 'axios';
+import { HttpStatus, TOKEN_HEADER, TOKEN_NAME } from './const';
 
-const BASE_URL = 'https://14.design.htmlacademy.pro/six-cities';
-const REQUEST_TIMEOUT = 5000;
+export type ApiRequestConfig = { extra: { api: AxiosInstance } };
+export type ApiRequestErrorConfig<ErrorValue = string> = ApiRequestConfig & { rejectValue: ErrorValue };
+
+const ApiConfig = {
+  BaseUrl: 'https://14.design.htmlacademy.pro/six-cities',
+  RequestTimeout: 5000,
+} as const;
 
 export const createAPI = (): AxiosInstance => {
   const api = axios.create({
-    baseURL: BASE_URL,
-    timeout: REQUEST_TIMEOUT,
+    baseURL: ApiConfig.BaseUrl,
+    timeout: ApiConfig.RequestTimeout,
   });
 
   api.interceptors.request.use((config) => {
-    const token = localStorage.getItem('six-cities-token');
+    const token = localStorage.getItem(TOKEN_NAME);
     if (token) {
-      config.headers['X-Token'] = token;
+      config.headers[TOKEN_HEADER] = token;
     }
     return config;
   });
@@ -20,8 +26,8 @@ export const createAPI = (): AxiosInstance => {
   api.interceptors.response.use(
     (response) => response,
     (error: AxiosError) => {
-      if (error.response?.status === 401) {
-        localStorage.removeItem('six-cities-token');
+      if (error.response?.status === HttpStatus.Unauthorized) {
+        localStorage.removeItem(TOKEN_NAME);
       }
       return Promise.reject(error);
     }

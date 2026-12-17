@@ -5,7 +5,7 @@ import type { RootState } from '../../store';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { fetchOfferDetails, fetchNearbyOffers, toggleFavorite } from '../../store/slices/offers-slice';
 import { fetchReviews } from '../../store/slices/reviews-slice';
-import { AppRoute, AuthorizationStatus } from '../../const';
+import { AppRoute, AuthorizationStatus, FavoriteStatus, PlaceCardVariant, RATING_PERCENT_PER_POINT } from '../../const';
 import Header from '../header/header';
 import ReviewForm from '../review-form/review-form';
 import ReviewsList from '../reviews-list/reviews-list';
@@ -14,8 +14,12 @@ import Map from '../map/map';
 import LoadError from '../load-error/load-error';
 import Spinner from '../spinner/spinner';
 
+const NEARBY_OFFERS_LIMIT = 3;
+
+type OfferRouteParams = { id: string };
+
 function OfferPage() : JSX.Element {
-  const { id: offerId } = useParams<{ id: string }>();
+  const { id: offerId } = useParams<OfferRouteParams>();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
 
@@ -49,7 +53,7 @@ function OfferPage() : JSX.Element {
     };
   }, [offerId, dispatch, loadAttempt]);
 
-  const slicedNearbyOffers = useMemo(() => nearbyOffers.slice(0, 3), [nearbyOffers]);
+  const slicedNearbyOffers = useMemo(() => nearbyOffers.slice(0, NEARBY_OFFERS_LIMIT), [nearbyOffers]);
 
   const handleFavoriteClick = (evt: MouseEvent<HTMLButtonElement>) => {
     evt.preventDefault();
@@ -62,7 +66,7 @@ function OfferPage() : JSX.Element {
       return;
     }
 
-    const status = offerDetails.isFavorite ? 0 : 1;
+    const status = offerDetails.isFavorite ? FavoriteStatus.Remove : FavoriteStatus.Add;
     dispatch(toggleFavorite({ offerId: offerDetails.id, status }));
   };
 
@@ -132,7 +136,7 @@ function OfferPage() : JSX.Element {
               </div>
               <div className="offer__rating rating">
                 <div className="offer__stars rating__stars">
-                  <span style={{width: `${offerDetails.rating * 20}%`}}></span>
+                  <span style={{width: `${offerDetails.rating * RATING_PERCENT_PER_POINT}%`}}></span>
                   <span className="visually-hidden">Rating</span>
                 </div>
                 <span className="offer__rating-value rating__value">{offerDetails.rating}</span>
@@ -203,7 +207,7 @@ function OfferPage() : JSX.Element {
 
             <OffersList
               offers={slicedNearbyOffers}
-              variant="near-places"
+              variant={PlaceCardVariant.Nearby}
               className="near-places__list places__list"
               activeOfferId={activeOfferId}
               onCardHover={setActiveOfferId}

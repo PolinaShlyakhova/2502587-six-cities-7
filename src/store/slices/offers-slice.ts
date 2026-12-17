@@ -1,9 +1,19 @@
 import { createSlice, createAsyncThunk, createSelector, type PayloadAction } from '@reduxjs/toolkit';
-import type { AxiosInstance, AxiosError } from 'axios';
-import { CITIES } from '../../const';
+import type { AxiosError } from 'axios';
+import type { ApiRequestConfig, ApiRequestErrorConfig } from '../../api';
+import { ApiRoute, CITIES, CityName, HttpStatus, type FavoriteStatus } from '../../const';
 import type { City, Offer, SortType, FullOffer } from '../../types';
 
-type ExtraArgument = { api: AxiosInstance };
+type FavoriteChange = { offerId: string; status: FavoriteStatus };
+
+const OfferDetailsError = {
+  NotFound: 'NOT_FOUND',
+  RequestFailed: 'ERROR',
+} as const;
+
+type OfferDetailsError = typeof OfferDetailsError[keyof typeof OfferDetailsError];
+
+const FAVORITES_LOAD_ERROR = 'Не удалось загрузить избранное.';
 
 export type OffersState = {
   city: City;
@@ -21,7 +31,7 @@ export type OffersState = {
   favoritesError: string | null;
 };
 
-const DEFAULT_CITY = CITIES.find((city) => city.name === 'Paris') || CITIES[0];
+const DEFAULT_CITY = CITIES.find((city) => city.name === CityName.Paris) || CITIES[0];
 
 const INITIAL_STATE: OffersState = {
   city: DEFAULT_CITY,
@@ -39,12 +49,12 @@ const INITIAL_STATE: OffersState = {
   favoritesError: null,
 };
 
-export const fetchOffers = createAsyncThunk<Offer[], undefined, { extra: ExtraArgument; rejectValue: string }>(
+export const fetchOffers = createAsyncThunk<Offer[], undefined, ApiRequestErrorConfig>(
   'offers/fetchOffers',
   async (...[, { extra, rejectWithValue }]) => {
     try {
       const { api } = extra;
-      const { data: offers } = await api.get<Offer[]>('/offers');
+      const { data: offers } = await api.get<Offer[]>(ApiRoute.Offers);
       return offers;
     } catch {
       return rejectWithValue('Не удалось загрузить предложения. Проверьте соединение.');
@@ -52,42 +62,42 @@ export const fetchOffers = createAsyncThunk<Offer[], undefined, { extra: ExtraAr
   }
 );
 
-export const fetchOfferDetails = createAsyncThunk<FullOffer, string, { extra: ExtraArgument; rejectValue: string }>(
+export const fetchOfferDetails = createAsyncThunk<FullOffer, string, ApiRequestErrorConfig<OfferDetailsError>>(
   'offer/fetchDetails',
   async (offerId, { extra, rejectWithValue, signal }) => {
     try {
       const { api } = extra;
-      const { data } = await api.get<FullOffer>(`/offers/${offerId}`, { signal });
+      const { data } = await api.get<FullOffer>(`${ApiRoute.Offers}/${offerId}`, { signal });
       return data;
     } catch (error) {
       const axiosError = error as AxiosError;
-      if (axiosError.response?.status === 404) {
-        return rejectWithValue('NOT_FOUND');
+      if (axiosError.response?.status === HttpStatus.NotFound) {
+        return rejectWithValue(OfferDetailsError.NotFound);
       }
-      return rejectWithValue('ERROR');
+      return rejectWithValue(OfferDetailsError.RequestFailed);
     }
   }
 );
 
-export const fetchNearbyOffers = createAsyncThunk<Offer[], string, { extra: ExtraArgument }>(
+export const fetchNearbyOffers = createAsyncThunk<Offer[], string, ApiRequestConfig>(
   'offer/fetchNearby',
   async (offerId, { extra, signal }) => {
     const { api } = extra;
-    const { data: nearbyOffers } = await api.get<Offer[]>(`/offers/${offerId}/nearby`, { signal });
+    const { data: nearbyOffers } = await api.get<Offer[]>(`${ApiRoute.Offers}/${offerId}/${ApiRoute.Nearby}`, { signal });
     return nearbyOffers;
   }
 );
 
 export const toggleFavorite = createAsyncThunk<
   Offer,
-  { offerId: string; status: number },
-  { extra: ExtraArgument; rejectValue: string }
+  FavoriteChange,
+  ApiRequestErrorConfig
 >(
   'offers/toggleFavorite',
   async ({ offerId, status }, { extra, rejectWithValue }) => {
     try {
       const { api } = extra;
-      const { data } = await api.post<Offer>(`/favorite/${offerId}/${status}`);
+      const { data } = await api.post<Offer>(`${ApiRoute.Favorites}/${offerId}/${status}`);
       return data;
     } catch {
       return rejectWithValue('Не удалось изменить статус избранного');
@@ -95,15 +105,15 @@ export const toggleFavorite = createAsyncThunk<
   }
 );
 
-export const fetchFavorites = createAsyncThunk<Offer[], undefined, { extra: ExtraArgument; rejectValue: string }>(
+export const fetchFavorites = createAsyncThunk<Offer[], undefined, ApiRequestErrorConfig>(
   'offers/fetchFavorites',
   async (...[, { extra, rejectWithValue }]) => {
     try {
       const { api } = extra;
-      const { data: favoriteOffers } = await api.get<Offer[]>('/favorite');
+      const { data: favoriteOffers } = await api.get<Offer[]>(ApiRoute.Favorites);
       return favoriteOffers;
     } catch {
-      return rejectWithValue('Не удалось загрузить избранное.');
+      return rejectWithValue(FAVORITES_LOAD_ERROR);
     }
   }
 );
@@ -150,7 +160,7 @@ const offersSlice = createSlice({
         }
         state.isOfferLoading = false;
         state.currentOfferId = action.meta.arg;
-        if (action.payload === 'NOT_FOUND') {
+        if (action.payload === OfferDetailsError.NotFound) {
           state.isOfferNotFound = true;
         }
       })
@@ -191,7 +201,7 @@ const offersSlice = createSlice({
       })
       .addCase(fetchFavorites.rejected, (state, action) => {
         state.isFavoritesLoading = false;
-        state.favoritesError = action.payload || 'Не удалось загрузить избранное.';
+        state.favoritesError = action.payload || FAVORITES_LOAD_ERROR;
       });
   },
 });
