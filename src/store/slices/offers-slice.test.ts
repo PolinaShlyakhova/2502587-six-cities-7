@@ -110,7 +110,7 @@ describe('Редьюсер предложений', () => {
       offerDetails: fullOffer,
     };
     const favorite = { ...offer, isFavorite: true };
-    const action = toggleFavorite.fulfilled(favorite, requestId, { offerId: offer.id, status: 1 });
+    const action = toggleFavorite.fulfilled(favorite, requestId, { offerId: offer.id, isFavorite: false });
     const updated = reducer(state, action);
 
     expect(updated).toEqual({
@@ -133,7 +133,7 @@ describe('Редьюсер предложений', () => {
       offerDetails: { ...fullOffer, isFavorite: true },
       favoriteOffers: [favorite, otherFavorite],
     };
-    const action = toggleFavorite.fulfilled(offer, requestId, { offerId: offer.id, status: 0 });
+    const action = toggleFavorite.fulfilled(offer, requestId, { offerId: offer.id, isFavorite: true });
 
     expect(reducer(state, action)).toEqual({
       ...state,

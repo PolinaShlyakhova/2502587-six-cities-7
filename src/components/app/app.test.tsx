@@ -218,6 +218,9 @@ describe('Взаимодействие со страницами приложе�
 
     expect(await screen.findByRole('heading', { name: fullOffer.title })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    for (const url of [detailsUrl, `${detailsUrl}/nearby`, `/comments/${offer.id}`]) {
+      expect(apiMock.history.get.filter((request) => request.url === url)).toHaveLength(2);
+    }
   });
 
   it('После сбоя загрузки избранного позволяет повторить запрос', async () => {
@@ -405,14 +408,16 @@ describe('Взаимодействие со страницами приложе�
     expect(screen.getByTestId('router-location').textContent).toBe(AppRoute.Main);
   });
 
-  it('Открывает предложение по ссылке карточки и добавляет его в избранное со страницы', async () => {
+  it('Открывает предложение по ссылке карточки и переключает закладку на странице предложения', async () => {
     const visitor = userEvent.setup();
     apiMock.onGet('/login').reply(200, user);
     apiMock.onGet(`/offers/${offer.id}`).reply(200, fullOffer);
     apiMock.onGet(`/offers/${offer.id}/nearby`).reply(200, [otherOffer]);
     apiMock.onGet(`/comments/${offer.id}`).reply(200, [review]);
     const url = `/favorite/${offer.id}/1`;
+    const removeUrl = `/favorite/${offer.id}/0`;
     apiMock.onPost(url).reply(200, { ...offer, isFavorite: true });
+    apiMock.onPost(removeUrl).reply(200, { ...offer, isFavorite: false });
     renderAt(AppRoute.Main);
 
     await visitor.click(await screen.findByRole('link', { name: offer.title }));
@@ -427,6 +432,9 @@ describe('Взаимодействие со страницами приложе�
     await visitor.click(bookmark);
 
     expect(await screen.findByRole('button', { name: 'In bookmarks' })).toBe(bookmark);
-    expect(apiMock.history.post.map((request) => request.url)).toEqual([url]);
+    await visitor.click(bookmark);
+
+    await waitFor(() => expect(bookmark).toHaveAccessibleName('To bookmarks'));
+    expect(apiMock.history.post.map((request) => request.url)).toEqual([url, removeUrl]);
   });
 });

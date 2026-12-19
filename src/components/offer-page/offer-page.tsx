@@ -1,11 +1,11 @@
-import { useEffect, useState, useMemo, type MouseEvent } from 'react';
+import { useEffect, useReducer, useState, useMemo, type MouseEvent } from 'react';
 import { useParams, Navigate, useNavigate } from 'react-router-dom';
 import classNames from 'classnames';
 import type { RootState } from '../../store';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { fetchOfferDetails, fetchNearbyOffers, toggleFavorite } from '../../store/slices/offers-slice';
 import { fetchReviews } from '../../store/slices/reviews-slice';
-import { AppRoute, AuthorizationStatus, FavoriteStatus, PlaceCardVariant, RATING_PERCENT_PER_POINT } from '../../const';
+import { AppRoute, AuthorizationStatus, PlaceCardVariant, RATING_PERCENT_PER_POINT } from '../../const';
 import Header from '../header/header';
 import ReviewForm from '../review-form/review-form';
 import ReviewsList from '../reviews-list/reviews-list';
@@ -18,13 +18,17 @@ const NEARBY_OFFERS_LIMIT = 3;
 
 type OfferRouteParams = { id: string };
 
+function loadAttemptReducer(attempt: number): number {
+  return attempt + 1;
+}
+
 function OfferPage() : JSX.Element {
   const { id: offerId } = useParams<OfferRouteParams>();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
 
   const [activeOfferId, setActiveOfferId] = useState<string | null>(null);
-  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [loadAttempt, retryLoad] = useReducer(loadAttemptReducer, 0);
 
   const {
     offerDetails,
@@ -66,12 +70,7 @@ function OfferPage() : JSX.Element {
       return;
     }
 
-    const status = offerDetails.isFavorite ? FavoriteStatus.Remove : FavoriteStatus.Add;
-    dispatch(toggleFavorite({ offerId: offerDetails.id, status }));
-  };
-
-  const handleRetryButtonClick = () => {
-    setLoadAttempt((attempt) => attempt + 1);
+    dispatch(toggleFavorite({ offerId: offerDetails.id, isFavorite: offerDetails.isFavorite }));
   };
 
   if (!offerId || (offerId === currentOfferId && isOfferNotFound)) {
@@ -89,7 +88,7 @@ function OfferPage() : JSX.Element {
         <main className="page__main container">
           <LoadError
             message="Не удалось загрузить предложение."
-            onRetry={handleRetryButtonClick}
+            onRetry={retryLoad}
           />
         </main>
       </div>

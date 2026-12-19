@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, Fragment, type FormEvent } from 'react';
+import { useReducer, type ChangeEvent, Fragment, type FormEvent } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { postReview } from '../../store/slices/reviews-slice';
 import type { Rating } from '../../types';
@@ -14,20 +14,42 @@ type ReviewFormProps = {
   offerId: string;
 };
 
+type ReviewDraft = {
+  rating: Rating | 0;
+  review: string;
+};
+
+type ReviewDraftAction =
+  | { type: 'ratingChanged'; rating: Rating }
+  | { type: 'reviewChanged'; review: string }
+  | { type: 'submitted' };
+
+const INITIAL_DRAFT: ReviewDraft = { rating: 0, review: '' };
+
+function reviewDraftReducer(draft: ReviewDraft, action: ReviewDraftAction): ReviewDraft {
+  switch (action.type) {
+    case 'ratingChanged':
+      return { ...draft, rating: action.rating };
+    case 'reviewChanged':
+      return { ...draft, review: action.review };
+    case 'submitted':
+      return INITIAL_DRAFT;
+  }
+}
+
 function ReviewForm({ offerId }: ReviewFormProps): JSX.Element {
   const dispatch = useAppDispatch();
   const { isReviewsLoading: isPosting } = useAppSelector((state) => state.reviews);
   const { reviewError } = useAppSelector((state) => state.reviews);
 
-  const [rating, setRating] = useState<Rating | 0>(0);
-  const [review, setReview] = useState('');
+  const [{ rating, review }, dispatchDraft] = useReducer(reviewDraftReducer, INITIAL_DRAFT);
 
   const handleRatingChange = (evt: ChangeEvent<HTMLInputElement>) => {
-    setRating(Number(evt.target.value) as Rating);
+    dispatchDraft({ type: 'ratingChanged', rating: Number(evt.target.value) as Rating });
   };
 
   const handleReviewChange = (evt: ChangeEvent<HTMLTextAreaElement>) => {
-    setReview(evt.target.value);
+    dispatchDraft({ type: 'reviewChanged', review: evt.target.value });
   };
 
   const commentLength = review.trim().length;
@@ -38,12 +60,10 @@ function ReviewForm({ offerId }: ReviewFormProps): JSX.Element {
 
     if (isValid) {
       dispatch(postReview({ offerId, comment: review.trim(), rating }))
-        .unwrap()
-        .then(() => {
-          setRating(0);
-          setReview('');
-        })
-        .catch(() => {
+        .then((action) => {
+          if (postReview.fulfilled.match(action)) {
+            dispatchDraft({ type: 'submitted' });
+          }
         });
     }
   };

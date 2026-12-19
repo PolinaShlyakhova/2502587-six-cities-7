@@ -57,7 +57,7 @@ const userSlice = createSlice({
   name: 'user',
   initialState: INITIAL_STATE,
   reducers: {
-    logout(state) {
+    logout: function sessionReducer(state) {
       state.authorizationStatus = AuthorizationStatus.Unauthorized;
       state.user = null;
     },

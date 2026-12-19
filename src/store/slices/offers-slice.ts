@@ -1,10 +1,10 @@
 import { createSlice, createAsyncThunk, createSelector, type PayloadAction } from '@reduxjs/toolkit';
 import type { AxiosError } from 'axios';
 import type { ApiRequestConfig, ApiRequestErrorConfig } from '../../api';
-import { ApiRoute, CITIES, CityName, HttpStatus, type FavoriteStatus } from '../../const';
+import { ApiRoute, CITIES, CityName, HttpStatus, FavoriteStatus } from '../../const';
 import type { City, Offer, SortType, FullOffer } from '../../types';
 
-type FavoriteChange = { offerId: string; status: FavoriteStatus };
+type FavoriteChange = { offerId: string; isFavorite: boolean };
 
 const OfferDetailsError = {
   NotFound: 'NOT_FOUND',
@@ -94,9 +94,10 @@ export const toggleFavorite = createAsyncThunk<
   ApiRequestErrorConfig
 >(
   'offers/toggleFavorite',
-  async ({ offerId, status }, { extra, rejectWithValue }) => {
+  async ({ offerId, isFavorite }, { extra, rejectWithValue }) => {
     try {
       const { api } = extra;
+      const status = isFavorite ? FavoriteStatus.Remove : FavoriteStatus.Add;
       const { data } = await api.post<Offer>(`${ApiRoute.Favorites}/${offerId}/${status}`);
       return data;
     } catch {
@@ -122,10 +123,10 @@ const offersSlice = createSlice({
   name: 'offers',
   initialState: INITIAL_STATE,
   reducers: {
-    changeCity(state, action: PayloadAction<City>) {
+    changeCity: function cityReducer(state, action: PayloadAction<City>) {
       state.city = action.payload;
     },
-    changeSortType(state, action: PayloadAction<SortType>) {
+    changeSortType: function sortTypeReducer(state, action: PayloadAction<SortType>) {
       state.sortType = action.payload;
     },
   },

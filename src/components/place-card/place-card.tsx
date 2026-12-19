@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import classNames from 'classnames';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { toggleFavorite } from '../../store/slices/offers-slice';
-import { getOfferUrl, AppRoute, AuthorizationStatus, FavoriteStatus, PlaceCardVariant, RATING_PERCENT_PER_POINT } from '../../const';
+import { getOfferUrl, AppRoute, AuthorizationStatus, PlaceCardVariant, RATING_PERCENT_PER_POINT } from '../../const';
 import type { Offer } from '../../types';
 
 const CardImageSize = {
@@ -39,8 +39,7 @@ function PlaceCard({offer, variant = PlaceCardVariant.Cities, isActive = false, 
       return;
     }
 
-    const status = isFavorite ? FavoriteStatus.Remove : FavoriteStatus.Add;
-    dispatch(toggleFavorite({ offerId, status }));
+    dispatch(toggleFavorite({ offerId, isFavorite }));
   };
 
   const handleCardMouseEnter = () => {

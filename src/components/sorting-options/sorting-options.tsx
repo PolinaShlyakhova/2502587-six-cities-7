@@ -1,17 +1,21 @@
-import { useState, memo } from 'react';
+import { useReducer, memo } from 'react';
 import classNames from 'classnames';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
 import { changeSortType } from '../../store/slices/offers-slice';
 import { SORT_TYPES } from '../../const';
 import type { SortType } from '../../types';
 
+function sortMenuReducer(isOpen: boolean, action: 'toggle' | 'close'): boolean {
+  return action === 'toggle' && !isOpen;
+}
+
 function SortingOptions(): JSX.Element {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, dispatchMenu] = useReducer(sortMenuReducer, false);
   const dispatch = useAppDispatch();
   const currentSort = useAppSelector((state) => state.offers.sortType) ;
 
   const handleSortMenuClick = () => {
-    setIsOpen((open) => !open);
+    dispatchMenu('toggle');
   };
 
   return (
@@ -42,7 +46,7 @@ function SortingOptions(): JSX.Element {
             tabIndex={0}
             onClick={function handleSortOptionClick() {
               dispatch(changeSortType(type));
-              setIsOpen(false);
+              dispatchMenu('close');
             }}
           >
             {SORT_TYPES[type]}

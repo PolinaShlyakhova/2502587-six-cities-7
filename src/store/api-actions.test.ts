@@ -86,7 +86,7 @@ describe('Асинхронные операции', () => {
     const updated = { ...offer, isFavorite };
     apiMock.onPost(`/favorite/${offer.id}/${status}`).reply(200, updated);
 
-    const action = await toggleFavorite({ offerId: offer.id, status })(dispatch, getState, extra);
+    const action = await toggleFavorite({ offerId: offer.id, isFavorite: !isFavorite })(dispatch, getState, extra);
 
     expect(action).toMatchObject({ type: toggleFavorite.fulfilled.type, payload: updated });
   });
@@ -95,7 +95,7 @@ describe('Асинхронные операции', () => {
     const url = `/favorite/${offer.id}/1`;
     apiMock.onPost(url).reply(500);
 
-    const action = await toggleFavorite({ offerId: offer.id, status: 1 })(dispatch, getState, extra);
+    const action = await toggleFavorite({ offerId: offer.id, isFavorite: false })(dispatch, getState, extra);
 
     expect(action).toMatchObject({
       type: toggleFavorite.rejected.type, payload: 'Не удалось изменить статус избранного',

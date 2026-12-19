@@ -199,7 +199,7 @@ describe('Форма отзыва', () => {
     const visitor = userEvent.setup();
     const api = axios.create();
     const apiMock = new MockAdapter(api, { onNoMatch: 'throwException' });
-    apiMock.onPost(`/comments/${offer.id}`).reply(500);
+    apiMock.onPost(`/comments/${offer.id}`).replyOnce(500);
     renderWithProviders(<ReviewForm offerId={offer.id} />, undefined, api);
     const textbox = screen.getByRole('textbox', { name: 'Your review' });
     const rating = screen.getAllByRole('radio')[0];
@@ -216,6 +216,15 @@ describe('Форма отзыва', () => {
     expect(textbox).toHaveValue(comment);
     expect(rating).toBeChecked();
     expect(submit).toBeEnabled();
+
+    apiMock.onPost(`/comments/${offer.id}`, { comment, rating: 5 }).reply(201, review);
+    await visitor.click(submit);
+
+    await waitFor(() => {
+      expect(textbox).toHaveValue('');
+      expect(rating).not.toBeChecked();
+    });
+    expect(apiMock.history.post).toHaveLength(2);
   });
 
   it('Проверяет длину текста и оценку, отправляет отзыв и очищает форму', async () => {
@@ -278,8 +287,13 @@ describe('Варианты сортировки', () => {
     const visitor = userEvent.setup();
     renderWithProviders(<SortingOptions />);
     const options = screen.getByRole('list');
+    const menu = screen.getByText('Popular', { selector: '.places__sorting-type' });
     expect(options).not.toHaveClass('places__options--opened');
-    await visitor.click(screen.getByText('Popular', { selector: '.places__sorting-type' }));
+    await visitor.click(menu);
+    expect(options).toHaveClass('places__options--opened');
+    await visitor.click(menu);
+    expect(options).not.toHaveClass('places__options--opened');
+    await visitor.click(menu);
     expect(options).toHaveClass('places__options--opened');
 
     const option = within(options).getByText('Price: high to low');
