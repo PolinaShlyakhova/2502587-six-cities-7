@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { review, newerReview } from '../../test-utils/fixtures';
-import reducer, { fetchReviews, postReview } from './reviews-slice';
+import { makeTestStore } from '../../test-utils/test-store';
+import reducer, { fetchReviews, postReview, selectIsReviewsLoading } from './reviews-slice';
 
 const initialState = reducer(undefined, { type: 'unknown' });
 const requestId = 'request';
@@ -10,14 +11,14 @@ const reviewInput = { offerId, comment: newerReview.comment, rating: newerReview
 
 describe('Редьюсер отзывов', () => {
   it('Начинает с пустого списка отзывов и сброшенных признаков загрузки и ошибки', () => {
-    expect(initialState).toEqual({ reviews: [], isReviewsLoading: false, reviewError: null, postRequestId: null });
+    expect(initialState).toEqual({ reviews: [], fetchRequestId: null, reviewError: null, postRequestId: null });
   });
 
   it('Отмечает начало загрузки и заменяет отзывы после успешного запроса', () => {
     const state = { ...initialState, reviews: [review] };
     const pending = reducer(state, fetchReviews.pending(requestId, offerId));
 
-    expect(pending).toEqual({ ...initialState, isReviewsLoading: true });
+    expect(pending).toEqual({ ...initialState, fetchRequestId: requestId });
     expect(reducer(pending, fetchReviews.fulfilled([newerReview], requestId, offerId))).toEqual({
       ...initialState, reviews: [newerReview],
     });
@@ -32,7 +33,7 @@ describe('Редьюсер отзывов', () => {
   it('Сбрасывает предыдущую ошибку при отправке отзыва', () => {
     const state = { ...initialState, reviewError: 'Предыдущая ошибка' };
     expect(reducer(state, postReview.pending(requestId, reviewInput))).toEqual({
-      ...initialState, isReviewsLoading: true, postRequestId: requestId,
+      ...initialState, postRequestId: requestId,
     });
   });
 
@@ -59,5 +60,26 @@ describe('Редьюсер отзывов', () => {
 
     expect(reducer(nextOffer, postReview.fulfilled(newerReview, requestId, reviewInput))).toEqual(nextOffer);
     expect(reducer(nextOffer, postReview.rejected(error, requestId, reviewInput))).toEqual(nextOffer);
+  });
+
+  it('Вычисляет признак загрузки по активным запросам и игнорирует отмену старого запроса', () => {
+    const store = makeTestStore();
+    const nextRequestId = 'next-request';
+    const nextOfferId = 'next-offer';
+    expect(selectIsReviewsLoading(store.getState())).toBe(false);
+
+    store.dispatch(fetchReviews.pending(requestId, offerId));
+    expect(selectIsReviewsLoading(store.getState())).toBe(true);
+    store.dispatch(fetchReviews.pending(nextRequestId, nextOfferId));
+    const abortError = { name: 'AbortError', message: 'Запрос отменён' };
+    store.dispatch(fetchReviews.rejected(abortError, requestId, offerId));
+    expect(selectIsReviewsLoading(store.getState())).toBe(true);
+
+    store.dispatch(fetchReviews.fulfilled([], nextRequestId, nextOfferId));
+    expect(selectIsReviewsLoading(store.getState())).toBe(false);
+    store.dispatch(postReview.pending(requestId, reviewInput));
+    expect(selectIsReviewsLoading(store.getState())).toBe(true);
+    store.dispatch(postReview.fulfilled(newerReview, requestId, reviewInput));
+    expect(selectIsReviewsLoading(store.getState())).toBe(false);
   });
 });

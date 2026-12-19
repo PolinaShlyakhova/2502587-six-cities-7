@@ -13,14 +13,12 @@ type LoginErrorResponse = {
 };
 
 type UserState = {
-  authorizationStatus: AuthorizationStatus;
-  user: UserData | null;
+  user: UserData | null | typeof AuthorizationStatus.Unknown;
   authorizationError: string | null;
 };
 
 const INITIAL_STATE: UserState = {
-  authorizationStatus: AuthorizationStatus.Unknown,
-  user: null,
+  user: AuthorizationStatus.Unknown,
   authorizationError: null,
 };
 
@@ -58,7 +56,6 @@ const userSlice = createSlice({
   initialState: INITIAL_STATE,
   reducers: {
     logout: function sessionReducer(state) {
-      state.authorizationStatus = AuthorizationStatus.Unauthorized;
       state.user = null;
     },
   },
@@ -69,17 +66,15 @@ const userSlice = createSlice({
       })
       .addCase(login.fulfilled, (state, action) => {
         state.user = action.payload;
-        state.authorizationStatus = AuthorizationStatus.Authorized;
       })
       .addCase(login.rejected, (state, action) => {
         state.authorizationError = action.payload || 'Ошибка авторизации';
       })
       .addCase(checkAuthorization.fulfilled, (state, action) => {
         state.user = action.payload;
-        state.authorizationStatus = AuthorizationStatus.Authorized;
       })
       .addCase(checkAuthorization.rejected, (state) => {
-        state.authorizationStatus = AuthorizationStatus.Unauthorized;
+        state.user = null;
       });
   },
 });

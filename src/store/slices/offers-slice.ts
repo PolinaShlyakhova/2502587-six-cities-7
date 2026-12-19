@@ -13,6 +13,7 @@ const OfferDetailsError = {
 } as const;
 
 type OfferDetailsError = typeof OfferDetailsError[keyof typeof OfferDetailsError];
+type OfferDetailsFailure = { offerId: string; reason: OfferDetailsError };
 
 const FAVORITES_LOAD_ERROR = 'Не удалось загрузить избранное.';
 const NEARBY_OFFERS_LIMIT = 3;
@@ -26,8 +27,7 @@ export type OffersState = {
   offerDetails: FullOffer | null;
   nearbyOffers: Offer[];
   isOfferLoading: boolean;
-  isOfferNotFound: boolean;
-  currentOfferId: string | null;
+  offerDetailsFailure: OfferDetailsFailure | null;
   favoriteOffers: Offer[];
   isFavoritesLoading: boolean;
   favoritesError: string | null;
@@ -44,8 +44,7 @@ const INITIAL_STATE: OffersState = {
   offerDetails: null,
   nearbyOffers: [],
   isOfferLoading: false,
-  isOfferNotFound: false,
-  currentOfferId: null,
+  offerDetailsFailure: null,
   favoriteOffers: [],
   isFavoritesLoading: false,
   favoritesError: null,
@@ -148,24 +147,25 @@ const offersSlice = createSlice({
       })
       .addCase(fetchOfferDetails.pending, (state) => {
         state.isOfferLoading = true;
-        state.isOfferNotFound = false;
+        state.offerDetailsFailure = null;
         state.offerDetails = null;
         state.nearbyOffers = [];
       })
       .addCase(fetchOfferDetails.fulfilled, (state, action) => {
         state.isOfferLoading = false;
         state.offerDetails = action.payload;
-        state.currentOfferId = action.meta.arg;
+        state.offerDetailsFailure = null;
       })
       .addCase(fetchOfferDetails.rejected, (state, action) => {
         if (action.meta.aborted) {
           return;
         }
         state.isOfferLoading = false;
-        state.currentOfferId = action.meta.arg;
-        if (action.payload === OfferDetailsError.NotFound) {
-          state.isOfferNotFound = true;
-        }
+        state.offerDetails = null;
+        state.offerDetailsFailure = {
+          offerId: action.meta.arg,
+          reason: action.payload ?? OfferDetailsError.RequestFailed,
+        };
       })
       .addCase(fetchNearbyOffers.fulfilled, (state, action) => {
         state.nearbyOffers = action.payload;
@@ -219,8 +219,10 @@ export const selectIsOffersLoading = (state: RootState) => state.offers.isOffers
 export const selectOffersError = (state: RootState) => state.offers.offersError;
 export const selectOfferDetails = (state: RootState) => state.offers.offerDetails;
 export const selectIsOfferLoading = (state: RootState) => state.offers.isOfferLoading;
-export const selectIsOfferNotFound = (state: RootState) => state.offers.isOfferNotFound;
-export const selectCurrentOfferId = (state: RootState) => state.offers.currentOfferId;
+export const selectIsOfferNotFound = (state: RootState) =>
+  state.offers.offerDetailsFailure?.reason === OfferDetailsError.NotFound;
+export const selectCurrentOfferId = (state: RootState) =>
+  selectOfferDetails(state)?.id ?? state.offers.offerDetailsFailure?.offerId ?? null;
 export const selectFavoriteCount = (state: RootState) => selectFavoriteOffers(state).length;
 export const selectIsFavoritesLoading = (state: RootState) => state.offers.isFavoritesLoading;
 export const selectFavoritesError = (state: RootState) => state.offers.favoritesError;

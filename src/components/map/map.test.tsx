@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { CITIES } from '../../const';
@@ -25,7 +26,11 @@ describe('Карта', () => {
   });
 
   it('Заменяет маркеры при смене города и удаляет карту при размонтировании', () => {
-    const { container, rerender, unmount } = render(<Map offers={[offer]} city={offer.city} selectedOfferId={null} />);
+    const { container, rerender, unmount } = render(
+      <Map offers={[offer]} city={offer.city} selectedOfferId={null} />,
+      { wrapper: StrictMode }
+    );
+    expect(container.querySelectorAll('.leaflet-map-pane')).toHaveLength(1);
     const oldMarker = container.querySelector('.leaflet-marker-icon');
     const city = CITIES[1];
     const cityOffer = { ...otherOffer, city, location: city.location };

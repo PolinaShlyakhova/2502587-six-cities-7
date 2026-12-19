@@ -8,14 +8,14 @@ type ReviewSubmission = { offerId: string; comment: string; rating: number };
 
 type ReviewsState = {
   reviews: ReviewData[];
-  isReviewsLoading: boolean;
+  fetchRequestId: string | null;
   reviewError: string | null;
   postRequestId: string | null;
 };
 
 const INITIAL_STATE: ReviewsState = {
   reviews: [],
-  isReviewsLoading: false,
+  fetchRequestId: null,
   reviewError: null,
   postRequestId: null,
 };
@@ -52,23 +52,25 @@ const reviewsSlice = createSlice({
   reducers: {},
   extraReducers: (builder) => {
     builder
-      .addCase(fetchReviews.pending, (state) => {
+      .addCase(fetchReviews.pending, (state, action) => {
         state.reviews = [];
-        state.isReviewsLoading = true;
+        state.fetchRequestId = action.meta.requestId;
         state.reviewError = null;
         state.postRequestId = null;
       })
       .addCase(fetchReviews.fulfilled, (state, action) => {
-        state.isReviewsLoading = false;
+        if (state.fetchRequestId !== action.meta.requestId) {
+          return;
+        }
+        state.fetchRequestId = null;
         state.reviews = action.payload;
       })
       .addCase(fetchReviews.rejected, (state, action) => {
-        if (!action.meta.aborted) {
-          state.isReviewsLoading = false;
+        if (state.fetchRequestId === action.meta.requestId) {
+          state.fetchRequestId = null;
         }
       })
       .addCase(postReview.pending, (state, action) => {
-        state.isReviewsLoading = true;
         state.reviewError = null;
         state.postRequestId = action.meta.requestId;
       })
@@ -76,7 +78,6 @@ const reviewsSlice = createSlice({
         if (state.postRequestId !== action.meta.requestId) {
           return;
         }
-        state.isReviewsLoading = false;
         state.postRequestId = null;
         state.reviews.unshift(action.payload);
       })
@@ -84,7 +85,6 @@ const reviewsSlice = createSlice({
         if (state.postRequestId !== action.meta.requestId) {
           return;
         }
-        state.isReviewsLoading = false;
         state.postRequestId = null;
         state.reviewError = action.payload || 'Ошибка отправки отзыва';
       });
@@ -93,5 +93,6 @@ const reviewsSlice = createSlice({
 
 export default reviewsSlice.reducer;
 export const selectReviews = (state: RootState) => state.reviews.reviews;
-export const selectIsReviewsLoading = (state: RootState) => state.reviews.isReviewsLoading;
+export const selectIsReviewsLoading = ({ reviews }: RootState) =>
+  reviews.fetchRequestId !== null || reviews.postRequestId !== null;
 export const selectReviewError = (state: RootState) => state.reviews.reviewError;

@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { AppRoute, AuthorizationStatus, CITIES } from '../const';
+import { AppRoute, CITIES } from '../const';
 import type { RootState } from '../store';
 import { newerReview, offer, otherOffer, review, user } from '../test-utils/fixtures';
 import { makeTestStore } from '../test-utils/test-store';
@@ -85,7 +85,7 @@ describe('Шапка сайта', () => {
   it('Показывает данные пользователя, число избранных предложений и ссылку для выхода', () => {
     const state = makeTestStore().getState();
     renderWithProviders(<Header />, {
-      user: { ...state.user, authorizationStatus: AuthorizationStatus.Authorized, user },
+      user: { ...state.user, user },
       offers: { ...state.offers, favoriteOffers: [{ ...offer, isFavorite: true }] },
     });
 

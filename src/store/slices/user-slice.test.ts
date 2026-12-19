@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { AuthorizationStatus } from '../../const';
 import { user } from '../../test-utils/fixtures';
+import { makeTestStore } from '../../test-utils/test-store';
+import { selectAuthorizationStatus, selectUser } from '../user-selectors';
 import reducer, { checkAuthorization, login, logout } from './user-slice';
 
 const initialState = reducer(undefined, { type: 'unknown' });
@@ -11,14 +13,14 @@ const error = new Error('Ошибка запроса');
 describe('Редьюсер пользователя', () => {
   it('Начинает с неизвестного статуса авторизации и пустых данных пользователя и ошибки', () => {
     expect(initialState).toEqual({
-      authorizationStatus: AuthorizationStatus.Unknown, user: null, authorizationError: null,
+      user: AuthorizationStatus.Unknown, authorizationError: null,
     });
   });
 
   it('Очищает данные пользователя и меняет статус авторизации при выходе', () => {
-    const state = { ...initialState, authorizationStatus: AuthorizationStatus.Authorized, user };
+    const state = { ...initialState, user };
     expect(reducer(state, logout())).toEqual({
-      ...initialState, authorizationStatus: AuthorizationStatus.Unauthorized,
+      ...initialState, user: null,
     });
   });
 
@@ -28,7 +30,7 @@ describe('Редьюсер пользователя', () => {
   });
 
   it('Сохраняет данные пользователя после успешного входа или проверки авторизации', () => {
-    const expected = { ...initialState, authorizationStatus: AuthorizationStatus.Authorized, user };
+    const expected = { ...initialState, user };
 
     expect(reducer(initialState, login.fulfilled(user, requestId, credentials))).toEqual(expected);
     expect(reducer(initialState, checkAuthorization.fulfilled(user, requestId, undefined))).toEqual(expected);
@@ -38,7 +40,7 @@ describe('Редьюсер пользователя', () => {
     ['Неверный логин или пароль', 'Неверный логин или пароль'],
     [undefined, 'Ошибка авторизации'],
   ])('Сохраняет ошибку входа при значении %s', (payload, expectedError) => {
-    const state = { ...initialState, authorizationStatus: AuthorizationStatus.Unauthorized };
+    const state = { ...initialState, user: null };
     expect(reducer(state, login.rejected(error, requestId, credentials, payload))).toEqual({
       ...state, authorizationError: expectedError,
     });
@@ -46,7 +48,21 @@ describe('Редьюсер пользователя', () => {
 
   it('Устанавливает статус гостя при ошибке проверки авторизации', () => {
     expect(reducer(initialState, checkAuthorization.rejected(error, requestId, undefined))).toEqual({
-      ...initialState, authorizationStatus: AuthorizationStatus.Unauthorized,
+      ...initialState, user: null,
     });
+  });
+
+  it('Определяет статус авторизации и данные профиля по состоянию пользователя', () => {
+    const store = makeTestStore();
+    expect(selectAuthorizationStatus(store.getState())).toBe(AuthorizationStatus.Unknown);
+    expect(selectUser(store.getState())).toBeNull();
+
+    store.dispatch(login.fulfilled(user, requestId, credentials));
+    expect(selectAuthorizationStatus(store.getState())).toBe(AuthorizationStatus.Authorized);
+    expect(selectUser(store.getState())).toEqual(user);
+
+    store.dispatch(logout());
+    expect(selectAuthorizationStatus(store.getState())).toBe(AuthorizationStatus.Unauthorized);
+    expect(selectUser(store.getState())).toBeNull();
   });
 });

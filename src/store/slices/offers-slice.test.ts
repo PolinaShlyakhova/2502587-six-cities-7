@@ -5,7 +5,7 @@ import { makeTestStore } from '../../test-utils/test-store';
 import reducer, {
   changeCity, changeSortType, fetchOffers,
   fetchOfferDetails, fetchNearbyOffers, fetchFavorites, toggleFavorite,
-  selectFavoriteOffersByCity, selectLimitedNearbyOffers, selectSortedOffers,
+  selectCurrentOfferId, selectFavoriteOffersByCity, selectIsOfferNotFound, selectLimitedNearbyOffers, selectSortedOffers,
 } from './offers-slice';
 
 const unknownAction = { type: 'unknown' };
@@ -24,8 +24,7 @@ describe('Редьюсер предложений', () => {
       offerDetails: null,
       nearbyOffers: [],
       isOfferLoading: false,
-      isOfferNotFound: false,
-      currentOfferId: null,
+      offerDetailsFailure: null,
       favoriteOffers: [],
       isFavoritesLoading: false,
       favoritesError: null,
@@ -38,7 +37,12 @@ describe('Редьюсер предложений', () => {
   });
 
   it('Очищает данные предыдущего предложения при начале запроса', () => {
-    const state = { ...initialState, isOfferNotFound: true, offerDetails: fullOffer, nearbyOffers: [otherOffer] };
+    const state = {
+      ...initialState,
+      offerDetailsFailure: { offerId: 'missing-offer', reason: 'NOT_FOUND' as const },
+      offerDetails: fullOffer,
+      nearbyOffers: [otherOffer],
+    };
     const expected = { ...initialState, isOfferLoading: true };
 
     expect(reducer(state, fetchOfferDetails.pending(requestId, offer.id))).toEqual(expected);
@@ -71,17 +75,14 @@ describe('Редьюсер предложений', () => {
   it('Сохраняет запрошенное предложение и его идентификатор', () => {
     const state = { ...initialState, isOfferLoading: true };
     expect(reducer(state, fetchOfferDetails.fulfilled(fullOffer, requestId, offer.id))).toEqual({
-      ...initialState, offerDetails: fullOffer, currentOfferId: offer.id,
+      ...initialState, offerDetails: fullOffer,
     });
   });
 
-  it.each([
-    ['NOT_FOUND', true],
-    ['ERROR', false],
-  ] as const)('Обрабатывает ошибку загрузки предложения с причиной %s', (reason, isOfferNotFound) => {
+  it.each(['NOT_FOUND', 'ERROR'] as const)('Обрабатывает ошибку загрузки предложения с причиной %s', (reason) => {
     const state = { ...initialState, isOfferLoading: true };
     expect(reducer(state, fetchOfferDetails.rejected(error, requestId, offer.id, reason))).toEqual({
-      ...initialState, currentOfferId: offer.id, isOfferNotFound,
+      ...initialState, offerDetailsFailure: { offerId: offer.id, reason },
     });
   });
 
@@ -149,6 +150,22 @@ describe('Редьюсер предложений', () => {
 
 describe('Селекторы предложений', () => {
   const cologneOffer = { ...offer, id: 'cologne-room', city: CITIES[1] };
+
+  it('Определяет идентификатор предложения по результату загрузки', () => {
+    const store = makeTestStore();
+    const missingOfferId = 'missing-offer';
+
+    expect(selectCurrentOfferId(store.getState())).toBeNull();
+    store.dispatch(fetchOfferDetails.rejected(error, requestId, missingOfferId, 'NOT_FOUND'));
+    expect(selectCurrentOfferId(store.getState())).toBe(missingOfferId);
+    expect(selectIsOfferNotFound(store.getState())).toBe(true);
+
+    store.dispatch(fetchOfferDetails.pending(requestId, offer.id));
+    expect(selectCurrentOfferId(store.getState())).toBeNull();
+    store.dispatch(fetchOfferDetails.fulfilled(fullOffer, requestId, offer.id));
+    expect(selectCurrentOfferId(store.getState())).toBe(fullOffer.id);
+    expect(selectIsOfferNotFound(store.getState())).toBe(false);
+  });
 
   it('Фильтрует предложения по городу, сортирует их и переиспользует результат при посторонних обновлениях', () => {
     const cheaperOffer = { ...otherOffer, price: offer.price - 10 };

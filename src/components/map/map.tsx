@@ -36,8 +36,6 @@ function Map({ offers, city, selectedOfferId, className = 'cities__map' }: MapPr
 
   useEffect(() => {
     if (mapContainerReference.current !== null && mapInstanceReference.current === null) {
-      mapContainerReference.current.innerHTML = '';
-
       const map = L.map(mapContainerReference.current, {
         center: [city.location.latitude, city.location.longitude],
         zoom: city.location.zoom,

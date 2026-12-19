@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoute, CITIES, getOfferUrl } from '../../const';
 import { fullOffer, offer, otherOffer, review, user } from '../../test-utils/fixtures';
 import { makeTestStore } from '../../test-utils/test-store';
+import { selectUser } from '../../store/user-selectors';
 import App from './app';
 
 vi.mock('../map/map', () => ({ default: () => null }));
@@ -386,7 +387,7 @@ describe('Взаимодействие со страницами приложе�
       await loginResponse;
     });
 
-    expect(store.getState().user.user?.email).toBe(user.email);
+    expect(selectUser(store.getState())?.email).toBe(user.email);
     expect(screen.getByTestId('router-location')).toHaveTextContent(getOfferUrl(offer.id));
   });
 
