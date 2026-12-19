@@ -1,10 +1,10 @@
-import { useEffect, useReducer, useState, useMemo, type MouseEvent } from 'react';
+import { useEffect, useReducer, useState, type MouseEvent } from 'react';
 import { useParams, Navigate, useNavigate } from 'react-router-dom';
 import classNames from 'classnames';
-import type { RootState } from '../../store';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
-import { fetchOfferDetails, fetchNearbyOffers, toggleFavorite } from '../../store/slices/offers-slice';
-import { fetchReviews } from '../../store/slices/reviews-slice';
+import {fetchOfferDetails, fetchNearbyOffers, toggleFavorite, selectCurrentOfferId, selectIsOfferLoading, selectIsOfferNotFound, selectLimitedNearbyOffers, selectOfferDetails,} from '../../store/slices/offers-slice';
+import { fetchReviews, selectReviews } from '../../store/slices/reviews-slice';
+import { selectAuthorizationStatus } from '../../store/user-selectors';
 import { AppRoute, AuthorizationStatus, PlaceCardVariant, RATING_PERCENT_PER_POINT } from '../../const';
 import Header from '../header/header';
 import ReviewForm from '../review-form/review-form';
@@ -13,8 +13,6 @@ import OffersList from '../offers-list/offers-list';
 import Map from '../map/map';
 import LoadError from '../load-error/load-error';
 import Spinner from '../spinner/spinner';
-
-const NEARBY_OFFERS_LIMIT = 3;
 
 type OfferRouteParams = { id: string };
 
@@ -30,16 +28,13 @@ function OfferPage() : JSX.Element {
   const [activeOfferId, setActiveOfferId] = useState<string | null>(null);
   const [loadAttempt, retryLoad] = useReducer(loadAttemptReducer, 0);
 
-  const {
-    offerDetails,
-    nearbyOffers,
-    isOfferLoading,
-    isOfferNotFound,
-    currentOfferId,
-  } = useAppSelector((state: RootState) => state.offers);
-
-  const { reviews } = useAppSelector((state) => state.reviews);
-  const { authorizationStatus } = useAppSelector((state) => state.user);
+  const offerDetails = useAppSelector(selectOfferDetails);
+  const nearbyOffers = useAppSelector(selectLimitedNearbyOffers);
+  const isOfferLoading = useAppSelector(selectIsOfferLoading);
+  const isOfferNotFound = useAppSelector(selectIsOfferNotFound);
+  const currentOfferId = useAppSelector(selectCurrentOfferId);
+  const reviews = useAppSelector(selectReviews);
+  const authorizationStatus = useAppSelector(selectAuthorizationStatus);
 
   useEffect(() => {
     if (!offerId) {
@@ -56,8 +51,6 @@ function OfferPage() : JSX.Element {
       reviewsRequest.abort();
     };
   }, [offerId, dispatch, loadAttempt]);
-
-  const slicedNearbyOffers = useMemo(() => nearbyOffers.slice(0, NEARBY_OFFERS_LIMIT), [nearbyOffers]);
 
   const handleFavoriteClick = (evt: MouseEvent<HTMLButtonElement>) => {
     evt.preventDefault();
@@ -194,7 +187,7 @@ function OfferPage() : JSX.Element {
           </div>
           <section className="offer__map map">
             <Map
-              offers={slicedNearbyOffers}
+              offers={nearbyOffers}
               city={offerDetails.city}
               selectedOfferId={activeOfferId}
             />
@@ -205,7 +198,7 @@ function OfferPage() : JSX.Element {
             <h2 className="near-places__title">Other places in the neighbourhood</h2>
 
             <OffersList
-              offers={slicedNearbyOffers}
+              offers={nearbyOffers}
               variant={PlaceCardVariant.Nearby}
               className="near-places__list places__list"
               activeOfferId={activeOfferId}

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import Header from '../header/header';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { login } from '../../store/slices/user-slice';
+import { selectAuthorizationError } from '../../store/user-selectors';
 import { changeCity } from '../../store/slices/offers-slice';
 import { AppRoute, CITIES, CityName } from '../../const';
 import './login-page.css';
@@ -12,7 +13,7 @@ const PASSWORD_PATTERN = '^(?=.*[a-zA-Z])(?=.*\\d).+$';
 function LoginPage() : JSX.Element {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
-  const { authorizationError } = useAppSelector((state) => state.user);
+  const authorizationError = useAppSelector(selectAuthorizationError);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 

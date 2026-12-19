@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { CITIES } from '../../const';
 import { fullOffer, offer, otherOffer } from '../../test-utils/fixtures';
+import { makeTestStore } from '../../test-utils/test-store';
 import reducer, {
   changeCity, changeSortType, fetchOffers,
   fetchOfferDetails, fetchNearbyOffers, fetchFavorites, toggleFavorite,
+  selectFavoriteOffersByCity, selectLimitedNearbyOffers, selectSortedOffers,
 } from './offers-slice';
 
 const unknownAction = { type: 'unknown' };
@@ -142,5 +144,54 @@ describe('Редьюсер предложений', () => {
       offerDetails: fullOffer,
       favoriteOffers: [otherFavorite],
     });
+  });
+});
+
+describe('Селекторы предложений', () => {
+  const cologneOffer = { ...offer, id: 'cologne-room', city: CITIES[1] };
+
+  it('Фильтрует предложения по городу, сортирует их и переиспользует результат при посторонних обновлениях', () => {
+    const cheaperOffer = { ...otherOffer, price: offer.price - 10 };
+    const offers = [offer, cologneOffer, cheaperOffer];
+    const store = makeTestStore({ offers: { ...initialState, offers } });
+    const sorted = selectSortedOffers(store.getState());
+    expect(sorted).toEqual([offer, cheaperOffer]);
+
+    store.dispatch(fetchFavorites.pending(requestId, undefined));
+    expect(selectSortedOffers(store.getState())).toBe(sorted);
+
+    store.dispatch(changeSortType('price-low'));
+    expect(selectSortedOffers(store.getState())).toEqual([cheaperOffer, offer]);
+    expect(store.getState().offers.offers).toEqual([offer, cologneOffer, cheaperOffer]);
+
+    store.dispatch(changeCity(CITIES[1]));
+    expect(selectSortedOffers(store.getState())).toEqual([cologneOffer]);
+  });
+
+  it('Группирует избранное по городам и пересчитывает группы после удаления', () => {
+    const favoriteOffers = [offer, cologneOffer, otherOffer].map((item) => ({ ...item, isFavorite: true }));
+    const store = makeTestStore({ offers: { ...initialState, favoriteOffers } });
+    const groups = selectFavoriteOffersByCity(store.getState());
+    expect(groups).toEqual({ Paris: [favoriteOffers[0], favoriteOffers[2]], Cologne: [favoriteOffers[1]] });
+
+    store.dispatch(changeSortType('rating'));
+    expect(selectFavoriteOffersByCity(store.getState())).toBe(groups);
+
+    store.dispatch(toggleFavorite.fulfilled(cologneOffer, requestId, { offerId: cologneOffer.id, isFavorite: true }));
+    expect(selectFavoriteOffersByCity(store.getState())).toEqual({ Paris: groups.Paris });
+  });
+
+  it('Возвращает первые три предложения поблизости и сохраняет ссылку при смене сортировки', () => {
+    const fourthOffer = { ...otherOffer, id: 'fourth-offer' };
+    const nearbyOffers = [offer, otherOffer, cologneOffer, fourthOffer];
+    const store = makeTestStore({ offers: { ...initialState, nearbyOffers } });
+    const limited = selectLimitedNearbyOffers(store.getState());
+    expect(limited).toEqual([offer, otherOffer, cologneOffer]);
+
+    store.dispatch(changeSortType('rating'));
+    expect(selectLimitedNearbyOffers(store.getState())).toBe(limited);
+
+    store.dispatch(fetchNearbyOffers.fulfilled([fourthOffer], requestId, offer.id));
+    expect(selectLimitedNearbyOffers(store.getState())).toEqual([fourthOffer]);
   });
 });

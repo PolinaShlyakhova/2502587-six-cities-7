@@ -1,6 +1,6 @@
 import { useReducer, type ChangeEvent, Fragment, type FormEvent } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
-import { postReview } from '../../store/slices/reviews-slice';
+import { postReview, selectIsReviewsLoading, selectReviewError } from '../../store/slices/reviews-slice';
 import type { Rating } from '../../types';
 import { RATING_OPTIONS } from '../../const';
 import './review-form.css';
@@ -39,8 +39,8 @@ function reviewDraftReducer(draft: ReviewDraft, action: ReviewDraftAction): Revi
 
 function ReviewForm({ offerId }: ReviewFormProps): JSX.Element {
   const dispatch = useAppDispatch();
-  const { isReviewsLoading: isPosting } = useAppSelector((state) => state.reviews);
-  const { reviewError } = useAppSelector((state) => state.reviews);
+  const isPosting = useAppSelector(selectIsReviewsLoading);
+  const reviewError = useAppSelector(selectReviewError);
 
   const [{ rating, review }, dispatchDraft] = useReducer(reviewDraftReducer, INITIAL_DRAFT);
 

@@ -2,12 +2,15 @@ import { memo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
 import { logout } from '../../store/slices/user-slice';
+import { selectAuthorizationStatus, selectUser } from '../../store/user-selectors';
+import { selectFavoriteCount } from '../../store/slices/offers-slice';
 import { AppRoute, AuthorizationStatus, TOKEN_NAME } from '../../const';
 
 function Header(): JSX.Element {
   const dispatch = useAppDispatch();
-  const { authorizationStatus, user } = useAppSelector((state) => state.user);
-  const favoriteCount = useAppSelector((state) => state.offers.favoriteOffers.length);
+  const authorizationStatus = useAppSelector(selectAuthorizationStatus);
+  const user = useAppSelector(selectUser);
+  const favoriteCount = useAppSelector(selectFavoriteCount);
 
   const handleLogoutClick = useCallback(() => {
     localStorage.removeItem(TOKEN_NAME);

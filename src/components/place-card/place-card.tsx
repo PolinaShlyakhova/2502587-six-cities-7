@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import classNames from 'classnames';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { toggleFavorite } from '../../store/slices/offers-slice';
+import { selectAuthorizationStatus } from '../../store/user-selectors';
 import { getOfferUrl, AppRoute, AuthorizationStatus, PlaceCardVariant, RATING_PERCENT_PER_POINT } from '../../const';
 import type { Offer } from '../../types';
 
@@ -27,7 +28,7 @@ function PlaceCard({offer, variant = PlaceCardVariant.Cities, isActive = false, 
   const imageWrapperClass = `${variant}__image-wrapper place-card__image-wrapper`;
   const { width: imageWidth, height: imageHeight } = variant === PlaceCardVariant.Favorites ? CardImageSize.Favorites : CardImageSize.Standard;
 
-  const { authorizationStatus } = useAppSelector((state) => state.user);
+  const authorizationStatus = useAppSelector(selectAuthorizationStatus);
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
 

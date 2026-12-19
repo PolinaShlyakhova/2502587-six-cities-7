@@ -1,6 +1,7 @@
 import { createSlice, createAsyncThunk, createSelector, type PayloadAction } from '@reduxjs/toolkit';
 import type { AxiosError } from 'axios';
 import type { ApiRequestConfig, ApiRequestErrorConfig } from '../../api';
+import type { RootState } from '../store';
 import { ApiRoute, CITIES, CityName, HttpStatus, FavoriteStatus } from '../../const';
 import type { City, Offer, SortType, FullOffer } from '../../types';
 
@@ -14,6 +15,7 @@ const OfferDetailsError = {
 type OfferDetailsError = typeof OfferDetailsError[keyof typeof OfferDetailsError];
 
 const FAVORITES_LOAD_ERROR = 'Не удалось загрузить избранное.';
+const NEARBY_OFFERS_LIMIT = 3;
 
 export type OffersState = {
   city: City;
@@ -207,11 +209,27 @@ const offersSlice = createSlice({
   },
 });
 
+const selectOffers = (state: RootState) => state.offers.offers;
+const selectNearbyOffers = (state: RootState) => state.offers.nearbyOffers;
+const selectFavoriteOffers = (state: RootState) => state.offers.favoriteOffers;
+
+export const selectCity = (state: RootState) => state.offers.city;
+export const selectSortType = (state: RootState) => state.offers.sortType;
+export const selectIsOffersLoading = (state: RootState) => state.offers.isOffersLoading;
+export const selectOffersError = (state: RootState) => state.offers.offersError;
+export const selectOfferDetails = (state: RootState) => state.offers.offerDetails;
+export const selectIsOfferLoading = (state: RootState) => state.offers.isOfferLoading;
+export const selectIsOfferNotFound = (state: RootState) => state.offers.isOfferNotFound;
+export const selectCurrentOfferId = (state: RootState) => state.offers.currentOfferId;
+export const selectFavoriteCount = (state: RootState) => selectFavoriteOffers(state).length;
+export const selectIsFavoritesLoading = (state: RootState) => state.offers.isFavoritesLoading;
+export const selectFavoritesError = (state: RootState) => state.offers.favoritesError;
+
 export const selectSortedOffers = createSelector(
-  [(state: { offers: OffersState }) => state.offers.offers, (state: { offers: OffersState }) => state.offers.city, (state: { offers: OffersState }) => state.offers.sortType],
+  [selectOffers, selectCity, selectSortType],
   (offers, city, sortType) => {
     const cityOffers = offers.filter((offer) => offer.city.name === city.name);
-    return [...cityOffers].sort((firstOffer, secondOffer) => {
+    return cityOffers.sort((firstOffer, secondOffer) => {
       switch (sortType) {
         case 'price-low': return firstOffer.price - secondOffer.price;
         case 'price-high': return secondOffer.price - firstOffer.price;
@@ -220,6 +238,23 @@ export const selectSortedOffers = createSelector(
       }
     });
   }
+);
+
+export const selectLimitedNearbyOffers = createSelector(
+  [selectNearbyOffers],
+  (offers) => offers.slice(0, NEARBY_OFFERS_LIMIT)
+);
+
+export const selectFavoriteOffersByCity = createSelector(
+  [selectFavoriteOffers],
+  (offers) => offers.reduce<Record<string, Offer[]>>((cityGroups, offer) => {
+    const city = offer.city.name;
+    if (!cityGroups[city]) {
+      cityGroups[city] = [];
+    }
+    cityGroups[city].push(offer);
+    return cityGroups;
+  }, {})
 );
 
 export default offersSlice.reducer;

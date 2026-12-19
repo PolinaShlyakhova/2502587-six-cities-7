@@ -1,34 +1,25 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import PlaceCard from '../place-card/place-card';
 import FavoritesEmptyPage from '../favorites-empty-page/favorites-empty-page';
 import Header from '../header/header';
 import LoadError from '../load-error/load-error';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
-import { changeCity, fetchFavorites } from '../../store/slices/offers-slice';
+import {changeCity, fetchFavorites, selectFavoriteCount, selectFavoriteOffersByCity, selectFavoritesError, selectIsFavoritesLoading,} from '../../store/slices/offers-slice';
 import Spinner from '../spinner/spinner';
 import { AppRoute, PlaceCardVariant } from '../../const';
-import type { Offer } from '../../types';
 
 function FavoritesPage() : JSX.Element {
   const dispatch = useAppDispatch();
 
-  const { favoriteOffers, isFavoritesLoading, favoritesError } = useAppSelector((state) => state.offers);
+  const favoriteCount = useAppSelector(selectFavoriteCount);
+  const offersByCity = useAppSelector(selectFavoriteOffersByCity);
+  const isFavoritesLoading = useAppSelector(selectIsFavoritesLoading);
+  const favoritesError = useAppSelector(selectFavoritesError);
 
   useEffect(() => {
     dispatch(fetchFavorites());
   }, [dispatch]);
-  const offersByCity = useMemo(() => favoriteOffers.reduce<Record<string, Offer[]>>(
-    (cityGroups, offer) => {
-      const city = offer.city.name;
-      if (!cityGroups[city]) {
-        cityGroups[city] = [];
-      }
-      cityGroups[city].push(offer);
-      return cityGroups;
-    },
-    {}
-  ), [favoriteOffers]);
 
   const handleRetryButtonClick = () => {
     dispatch(fetchFavorites());
@@ -52,7 +43,7 @@ function FavoritesPage() : JSX.Element {
     );
   }
 
-  if (favoriteOffers.length === 0) {
+  if (favoriteCount === 0) {
     return <FavoritesEmptyPage />;
   }
 

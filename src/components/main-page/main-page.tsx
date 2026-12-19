@@ -8,15 +8,17 @@ import EmptyPlaces from '../empty-places/empty-places';
 import LoadError from '../load-error/load-error';
 import Spinner from '../spinner/spinner';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
-import { changeCity, fetchOffers, selectSortedOffers } from '../../store/slices/offers-slice';
+import {changeCity, fetchOffers, selectCity, selectIsOffersLoading, selectOffersError, selectSortedOffers,} from '../../store/slices/offers-slice';
 import { CITIES } from '../../const';
 import type { City } from '../../types';
 
 function MainPage(): JSX.Element {
   const dispatch = useAppDispatch();
   const [activeOfferId, setActiveOfferId] = useState<string | null>(null);
-  const { city, isOffersLoading, offersError } = useAppSelector((state) => state.offers);
 
+  const city = useAppSelector(selectCity);
+  const isOffersLoading = useAppSelector(selectIsOffersLoading);
+  const offersError = useAppSelector(selectOffersError);
   const sortedOffers = useAppSelector(selectSortedOffers);
   const hasOffers = sortedOffers.length > 0;
 
