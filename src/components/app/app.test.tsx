@@ -1,6 +1,6 @@
 import axios from 'axios';
 import MockAdapter from 'axios-mock-adapter';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { MemoryRouter, useLocation } from 'react-router-dom';
@@ -356,6 +356,38 @@ describe('Взаимодействие со страницами приложе�
     expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument();
     expect(screen.getByTestId('router-location').textContent).toBe(AppRoute.Main);
     expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
+  });
+
+  it('Остаётся на странице предложения, если вход завершается после ухода с формы', async () => {
+    const visitor = userEvent.setup();
+    const password = 'Password42';
+    const token = 'test-token';
+    let respondToLogin!: () => void;
+    const loginResponse = new Promise<[number, typeof user & { token: string }]>((resolve) => {
+      respondToLogin = () => resolve([200, { ...user, token }]);
+    });
+    apiMock.onPost('/login', { email: user.email, password }).reply(() => loginResponse);
+    apiMock.onGet(`/offers/${offer.id}`).reply(200, fullOffer);
+    apiMock.onGet(`/offers/${offer.id}/nearby`).reply(200, []);
+    apiMock.onGet(`/comments/${offer.id}`).reply(200, []);
+    const { store } = renderAt(AppRoute.Login);
+
+    await visitor.type(screen.getByPlaceholderText('Email'), user.email);
+    await visitor.type(screen.getByPlaceholderText('Password'), password);
+    await visitor.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(apiMock.history.post).toHaveLength(1);
+
+    await visitor.click(screen.getByRole('link', { name: '6 cities logo' }));
+    await visitor.click(await screen.findByRole('link', { name: offer.title }));
+    expect(await screen.findByRole('heading', { name: offer.title })).toBeInTheDocument();
+
+    await act(async () => {
+      respondToLogin();
+      await loginResponse;
+    });
+
+    expect(store.getState().user.user?.email).toBe(user.email);
+    expect(screen.getByTestId('router-location')).toHaveTextContent(getOfferUrl(offer.id));
   });
 
   it('Показывает пустое избранное после удаления последнего предложения', async () => {

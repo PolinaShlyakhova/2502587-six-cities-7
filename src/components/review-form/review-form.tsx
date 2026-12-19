@@ -1,4 +1,5 @@
 import { useReducer, type ChangeEvent, Fragment, type FormEvent } from 'react';
+import { useMountedRef } from '../../hooks/use-mounted-ref';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { postReview, selectIsReviewsLoading, selectReviewError } from '../../store/slices/reviews-slice';
 import type { Rating } from '../../types';
@@ -38,6 +39,7 @@ function reviewDraftReducer(draft: ReviewDraft, action: ReviewDraftAction): Revi
 }
 
 function ReviewForm({ offerId }: ReviewFormProps): JSX.Element {
+  const mountedRef = useMountedRef();
   const dispatch = useAppDispatch();
   const isPosting = useAppSelector(selectIsReviewsLoading);
   const reviewError = useAppSelector(selectReviewError);
@@ -61,7 +63,7 @@ function ReviewForm({ offerId }: ReviewFormProps): JSX.Element {
     if (isValid) {
       dispatch(postReview({ offerId, comment: review.trim(), rating }))
         .then((action) => {
-          if (postReview.fulfilled.match(action)) {
+          if (mountedRef.current && postReview.fulfilled.match(action)) {
             dispatchDraft({ type: 'submitted' });
           }
         });

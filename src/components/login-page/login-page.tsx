@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ChangeEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Header from '../header/header';
+import { useMountedRef } from '../../hooks/use-mounted-ref';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { login } from '../../store/slices/user-slice';
 import { selectAuthorizationError } from '../../store/user-selectors';
@@ -11,6 +12,7 @@ import './login-page.css';
 const PASSWORD_PATTERN = '^(?=.*[a-zA-Z])(?=.*\\d).+$';
 
 function LoginPage() : JSX.Element {
+  const mountedRef = useMountedRef();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const authorizationError = useAppSelector(selectAuthorizationError);
@@ -39,7 +41,7 @@ function LoginPage() : JSX.Element {
     if (trimmedEmail && trimmedPassword) {
       const doLogin = async () => {
         const resultAction = await dispatch(login({ email: trimmedEmail, password: trimmedPassword }));
-        if (login.fulfilled.match(resultAction)) {
+        if (mountedRef.current && login.fulfilled.match(resultAction)) {
           navigate(AppRoute.Main);
         }
       };

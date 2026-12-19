@@ -65,7 +65,7 @@ export const fetchOffers = createAsyncThunk<Offer[], undefined, ApiRequestErrorC
 );
 
 export const fetchOfferDetails = createAsyncThunk<FullOffer, string, ApiRequestErrorConfig<OfferDetailsError>>(
-  'offer/fetchDetails',
+  'offers/fetchOfferDetails',
   async (offerId, { extra, rejectWithValue, signal }) => {
     try {
       const { api } = extra;
@@ -82,7 +82,7 @@ export const fetchOfferDetails = createAsyncThunk<FullOffer, string, ApiRequestE
 );
 
 export const fetchNearbyOffers = createAsyncThunk<Offer[], string, ApiRequestConfig>(
-  'offer/fetchNearby',
+  'offers/fetchNearbyOffers',
   async (offerId, { extra, signal }) => {
     const { api } = extra;
     const { data: nearbyOffers } = await api.get<Offer[]>(`${ApiRoute.Offers}/${offerId}/${ApiRoute.Nearby}`, { signal });

@@ -21,7 +21,7 @@ const INITIAL_STATE: ReviewsState = {
 };
 
 export const fetchReviews = createAsyncThunk<ReviewData[], string, ApiRequestConfig>(
-  'reviews/fetch',
+  'reviews/fetchReviews',
   async (offerId, { extra, signal }) => {
     const { api } = extra;
     const { data: reviews } = await api.get<ReviewData[]>(`${ApiRoute.Comments}/${offerId}`, { signal });
@@ -34,7 +34,7 @@ export const postReview = createAsyncThunk<
   ReviewSubmission,
   ApiRequestErrorConfig
 >(
-  'reviews/post',
+  'reviews/postReview',
   async ({ offerId, comment, rating }, { extra, rejectWithValue }) => {
     try {
       const { api } = extra;

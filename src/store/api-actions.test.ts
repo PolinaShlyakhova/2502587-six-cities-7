@@ -2,9 +2,9 @@ import axios from 'axios';
 import MockAdapter from 'axios-mock-adapter';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fullOffer, newerReview, offer, otherOffer, review, user } from '../test-utils/fixtures';
-import { fetchFavorites, fetchNearbyOffers, fetchOfferDetails, fetchOffers, toggleFavorite } from './slices/offers-slice';
+import {changeCity, changeSortType, fetchFavorites, fetchNearbyOffers, fetchOfferDetails, fetchOffers, toggleFavorite,} from './slices/offers-slice';
 import { fetchReviews, postReview } from './slices/reviews-slice';
-import { checkAuthorization } from './slices/user-slice';
+import { checkAuthorization, login, logout } from './slices/user-slice';
 
 const api = axios.create();
 const dispatch = vi.fn();
@@ -19,6 +19,33 @@ const offerListRequests = [
   { thunk: fetchFavorites, url: '/favorite', message: 'Не удалось загрузить избранное.' },
 ];
 let apiMock: MockAdapter;
+
+describe('Типы действий Redux', () => {
+  it('Использует имена слайсов как домены синхронных действий', () => {
+    expect([changeCity.type, changeSortType.type, logout.type]).toEqual([
+      'offers/changeCity',
+      'offers/changeSortType',
+      'user/logout',
+    ]);
+  });
+
+  it('Использует формат домен/действие для префиксов thunk', () => {
+    expect([
+      fetchOffers, fetchOfferDetails, fetchNearbyOffers, fetchFavorites, toggleFavorite,
+      fetchReviews, postReview, login, checkAuthorization,
+    ].map((thunk) => thunk.typePrefix)).toEqual([
+      'offers/fetchOffers',
+      'offers/fetchOfferDetails',
+      'offers/fetchNearbyOffers',
+      'offers/fetchFavorites',
+      'offers/toggleFavorite',
+      'reviews/fetchReviews',
+      'reviews/postReview',
+      'user/login',
+      'user/checkAuthorization',
+    ]);
+  });
+});
 
 beforeEach(() => {
   apiMock = new MockAdapter(api, { onNoMatch: 'throwException' });

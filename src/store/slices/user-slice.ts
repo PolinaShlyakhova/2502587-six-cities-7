@@ -45,7 +45,7 @@ export const login = createAsyncThunk<
 );
 
 export const checkAuthorization = createAsyncThunk<UserData, undefined, ApiRequestConfig>(
-  'user/checkAuth',
+  'user/checkAuthorization',
   async (...[, { extra }]) => {
     const { api } = extra;
     const { data } = await api.get<UserData>(ApiRoute.Login);
