@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState, type MouseEvent } from 'react';
+import { useEffect, useReducer, type MouseEvent } from 'react';
 import { useParams, Navigate, useNavigate } from 'react-router-dom';
 import classNames from 'classnames';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
@@ -16,6 +16,8 @@ import Spinner from '../spinner/spinner';
 
 type OfferRouteParams = { id: string };
 
+const OFFER_IMAGES_LIMIT = 6;
+
 function loadAttemptReducer(attempt: number): number {
   return attempt + 1;
 }
@@ -25,7 +27,6 @@ function OfferPage() : JSX.Element {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
 
-  const [activeOfferId, setActiveOfferId] = useState<string | null>(null);
   const [loadAttempt, retryLoad] = useReducer(loadAttemptReducer, 0);
 
   const offerDetails = useAppSelector(selectOfferDetails);
@@ -95,7 +96,7 @@ function OfferPage() : JSX.Element {
         <section className="offer">
           <div className="offer__gallery-container container">
             <div className="offer__gallery">
-              {offerDetails.images.map((image: string) => (
+              {offerDetails.images.slice(0, OFFER_IMAGES_LIMIT).map((image) => (
                 <div className="offer__image-wrapper" key={image}>
                   <img className="offer__image" src={image} alt="Photo studio"/>
                 </div>
@@ -118,6 +119,7 @@ function OfferPage() : JSX.Element {
                     'offer__bookmark-button--active': offerDetails.isFavorite,
                   })}
                   type="button"
+                  disabled={authorizationStatus === AuthorizationStatus.Unknown}
                   onClick={handleFavoriteClick}
                 >
                   <svg className="offer__bookmark-icon" width="31" height="33">
@@ -128,20 +130,20 @@ function OfferPage() : JSX.Element {
               </div>
               <div className="offer__rating rating">
                 <div className="offer__stars rating__stars">
-                  <span style={{width: `${offerDetails.rating * RATING_PERCENT_PER_POINT}%`}}></span>
+                  <span style={{ width: `${Math.round(offerDetails.rating) * RATING_PERCENT_PER_POINT}%` }}></span>
                   <span className="visually-hidden">Rating</span>
                 </div>
                 <span className="offer__rating-value rating__value">{offerDetails.rating}</span>
               </div>
               <ul className="offer__features">
                 <li className="offer__feature offer__feature--entire">
-                  {offerDetails.type}
+                  {offerDetails.type.charAt(0).toUpperCase() + offerDetails.type.slice(1)}
                 </li>
                 <li className="offer__feature offer__feature--bedrooms">
-                  {offerDetails.bedrooms} Bedrooms
+                  {offerDetails.bedrooms} {offerDetails.bedrooms === 1 ? 'Bedroom' : 'Bedrooms'}
                 </li>
                 <li className="offer__feature offer__feature--adults">
-                  Max {offerDetails.maxAdults} adults
+                  Max {offerDetails.maxAdults} {offerDetails.maxAdults === 1 ? 'adult' : 'adults'}
                 </li>
               </ul>
               <div className="offer__price">
@@ -161,7 +163,10 @@ function OfferPage() : JSX.Element {
               <div className="offer__host">
                 <h2 className="offer__host-title">Meet the host</h2>
                 <div className="offer__host-user user">
-                  <div className="offer__avatar-wrapper offer__avatar-wrapper--pro user__avatar-wrapper">
+                  <div className={classNames('offer__avatar-wrapper user__avatar-wrapper', {
+                    'offer__avatar-wrapper--pro': offerDetails.host.isPro,
+                  })}
+                  >
                     <img className="offer__avatar user__avatar" src={offerDetails.host.avatarUrl} width="74" height="74"
                       alt="Host avatar"
                     />
@@ -187,9 +192,9 @@ function OfferPage() : JSX.Element {
           </div>
           <section className="offer__map map">
             <Map
-              offers={nearbyOffers}
+              offers={[...nearbyOffers, offerDetails]}
               city={offerDetails.city}
-              selectedOfferId={activeOfferId}
+              selectedOfferId={offerDetails.id}
             />
           </section>
         </section>
@@ -201,8 +206,6 @@ function OfferPage() : JSX.Element {
               offers={nearbyOffers}
               variant={PlaceCardVariant.Nearby}
               className="near-places__list places__list"
-              activeOfferId={activeOfferId}
-              onCardHover={setActiveOfferId}
             />
 
           </section>

@@ -130,12 +130,12 @@ describe('Асинхронные операции', () => {
     expect(apiMock.history.post.map((request) => request.url)).toEqual([url]);
   });
 
-  it('Возвращает отзывы от новых к старым', async () => {
+  it('Загружает отзывы запрошенного предложения', async () => {
     apiMock.onGet(commentsUrl).reply(200, [review, newerReview]);
 
     const action = await fetchReviews(offer.id)(dispatch, getState, extra);
 
-    expect(action).toMatchObject({ type: fetchReviews.fulfilled.type, payload: [newerReview, review] });
+    expect(action).toMatchObject({ type: fetchReviews.fulfilled.type, payload: [review, newerReview] });
   });
 
   it('Возвращает ошибку загрузки отзывов', async () => {

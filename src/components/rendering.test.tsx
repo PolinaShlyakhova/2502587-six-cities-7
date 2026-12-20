@@ -173,12 +173,13 @@ describe('Карточка предложения', () => {
 
 describe('Отзыв', () => {
   it('Показывает автора, аватар, текст и отформатированную дату отзыва', () => {
-    render(<ul><Review review={review} /></ul>);
+    const { container } = render(<ul><Review review={review} /></ul>);
 
     expect(screen.getByText(review.user.name)).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Reviews avatar' })).toHaveAttribute('src', review.user.avatarUrl);
     expect(screen.getByText(review.comment)).toBeInTheDocument();
     expect(screen.getByText('March 2024')).toHaveAttribute('datetime', review.date);
+    expect(container.querySelector('.reviews__stars > span')).toHaveStyle({ width: '80%' });
   });
 });
 
@@ -190,6 +191,25 @@ describe('Список отзывов', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
     expect(screen.getByText(newerReview.comment)).toBeInTheDocument();
     expect(screen.getByText(review.comment)).toBeInTheDocument();
+  });
+
+  it('Показывает десять самых новых отзывов и сохраняет общий счётчик при обновлении списка', () => {
+    const reviews = Array.from({ length: 12 }, (_, index) => ({
+      ...review,
+      id: `review-${index}`,
+      date: new Date(Date.UTC(2024, 2, index + 1, 12)).toISOString(),
+      comment: `Отзыв ${index + 1}`,
+    }));
+    const { rerender } = render(<ReviewsList reviews={reviews} />);
+    const readComments = () => screen.getAllByRole('listitem').map((item) => item.querySelector('.reviews__text')?.textContent);
+
+    expect(screen.getByRole('heading', { name: 'Reviews · 12' })).toBeInTheDocument();
+    expect(readComments()).toEqual(reviews.slice(2).reverse().map(({ comment }) => comment));
+
+    rerender(<ReviewsList reviews={[...reviews, newerReview]} />);
+
+    expect(screen.getByRole('heading', { name: 'Reviews · 13' })).toBeInTheDocument();
+    expect(readComments()).toEqual([newerReview.comment, ...reviews.slice(3).reverse().map(({ comment }) => comment)]);
   });
 });
 

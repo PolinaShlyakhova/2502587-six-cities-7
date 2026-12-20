@@ -4,14 +4,12 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AppRoute, CITIES, getOfferUrl } from '../../const';
 import { fullOffer, offer, otherOffer, review, user } from '../../test-utils/fixtures';
 import { makeTestStore } from '../../test-utils/test-store';
 import { selectUser } from '../../store/user-selectors';
 import App from './app';
-
-vi.mock('../map/map', () => ({ default: () => null }));
 
 const api = axios.create();
 let apiMock: MockAdapter;
@@ -177,7 +175,9 @@ describe('Маршрутизация приложения', () => {
     expect(screen.getByText(fullOffer.description)).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'Your review' })).not.toBeInTheDocument();
 
-    await visitor.click(screen.getByRole('button', { name: 'To bookmarks' }));
+    const bookmark = screen.getByRole('button', { name: 'To bookmarks' });
+    await waitFor(() => expect(bookmark).toBeEnabled());
+    await visitor.click(bookmark);
 
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     expect(screen.getByTestId('router-location').textContent).toBe(AppRoute.Login);
@@ -209,6 +209,85 @@ describe('Маршрутизация приложения', () => {
 });
 
 describe('Взаимодействие со страницами приложения', () => {
+  it.each([
+    { rating: 3.1, starsWidth: '60%', bedrooms: 1, maxAdults: 1, isPro: false, imageCount: 2 },
+    { rating: 4.5, starsWidth: '100%', bedrooms: 2, maxAdults: 3, isPro: true, imageCount: 8 },
+  ])('Показывает детали предложения с рейтингом $rating', async ({ rating, starsWidth, bedrooms, maxAdults, isPro, imageCount }) => {
+    const images = Array.from({ length: imageCount }, (_, index) => `/img/apartment-${index}.jpg`);
+    const host = { ...fullOffer.host, isPro };
+    apiMock.onGet(`/offers/${offer.id}`).reply(200, { ...fullOffer, host, images, rating, bedrooms, maxAdults });
+    apiMock.onGet(`/offers/${offer.id}/nearby`).reply(200, []);
+    apiMock.onGet(`/comments/${offer.id}`).reply(200, [review]);
+    const { container } = renderAt(getOfferUrl(offer.id));
+
+    expect(await screen.findByRole('heading', { name: fullOffer.title, level: 1 })).toBeInTheDocument();
+    expect(screen.getAllByRole('img', { name: 'Photo studio' }).map((photo) => photo.getAttribute('src'))).toEqual(images.slice(0, 6));
+    expect(screen.getByText('Apartment', { exact: true })).toBeInTheDocument();
+    expect(screen.getByText(String(rating), { exact: true })).toBeInTheDocument();
+    expect(container.querySelector('.offer__stars > span')).toHaveStyle({ width: starsWidth });
+    expect(screen.getByText(bedrooms === 1 ? '1 Bedroom' : '2 Bedrooms')).toBeInTheDocument();
+    expect(screen.getByText(maxAdults === 1 ? 'Max 1 adult' : 'Max 3 adults')).toBeInTheDocument();
+    expect(screen.getByText('€120')).toBeInTheDocument();
+    expect(screen.getByText('Premium')).toBeInTheDocument();
+    expect(screen.getByText('Wi-Fi')).toBeInTheDocument();
+    expect(screen.getByText(fullOffer.description)).toBeInTheDocument();
+    expect(screen.getByText(host.name)).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Host avatar' })).toHaveAttribute('src', host.avatarUrl);
+    if (isPro) {
+      expect(container.querySelector('.offer__avatar-wrapper--pro')).toBeInTheDocument();
+      expect(screen.getByText('Pro')).toBeInTheDocument();
+    } else {
+      expect(container.querySelector('.offer__avatar-wrapper--pro')).not.toBeInTheDocument();
+      expect(screen.queryByText('Pro')).not.toBeInTheDocument();
+    }
+    expect(await screen.findByRole('heading', { name: 'Reviews · 1' })).toBeInTheDocument();
+  });
+
+  it('Подсвечивает маркер при наведении на карточку только на главной', async () => {
+    const visitor = userEvent.setup();
+    const nearbyOffers = [otherOffer, ...[2, 3, 4].map((number) => ({
+      ...otherOffer,
+      id: `nearby-${number}`,
+      title: `Nearby offer ${number}`,
+    }))];
+    apiMock.onGet('/offers').reply(200, [offer, otherOffer, cologneOffer]);
+    apiMock.onGet(`/offers/${offer.id}`).reply(200, fullOffer);
+    apiMock.onGet(`/offers/${offer.id}/nearby`).reply(200, nearbyOffers);
+    apiMock.onGet(`/comments/${offer.id}`).reply(200, []);
+    const { container } = renderAt(AppRoute.Main);
+
+    await screen.findByText('2 places to stay in Paris');
+    const markers = container.querySelectorAll('.leaflet-marker-icon');
+    expect(markers).toHaveLength(2);
+    const [firstMarker, secondMarker] = markers;
+    expect(firstMarker).toHaveAttribute('src', '/img/pin.svg');
+    expect(secondMarker).toHaveAttribute('src', '/img/pin.svg');
+
+    const [, secondCard] = screen.getAllByRole('article');
+    await visitor.hover(secondCard);
+    expect(firstMarker).toHaveAttribute('src', '/img/pin.svg');
+    expect(secondMarker).toHaveAttribute('src', '/img/pin-active.svg');
+
+    await visitor.unhover(secondCard);
+    expect(secondMarker).toHaveAttribute('src', '/img/pin.svg');
+
+    await visitor.click(screen.getByRole('link', { name: offer.title }));
+    expect(await screen.findByRole('heading', { name: offer.title, level: 1 })).toBeInTheDocument();
+    await screen.findByRole('link', { name: otherOffer.title });
+    const nearbyCards = screen.getAllByRole('article');
+    expect(nearbyCards.map((card) => within(card).getByRole('heading').textContent)).toEqual(
+      nearbyOffers.slice(0, 3).map((nearbyOffer) => nearbyOffer.title)
+    );
+    const offerMarkers = container.querySelectorAll('.leaflet-marker-icon');
+    expect(offerMarkers).toHaveLength(4);
+    expect(container.querySelectorAll('.leaflet-marker-icon[src="/img/pin.svg"]')).toHaveLength(3);
+    expect(container.querySelectorAll('.leaflet-marker-icon[src="/img/pin-active.svg"]')).toHaveLength(1);
+
+    const markerSources = [...offerMarkers].map((marker) => marker.getAttribute('src'));
+    await visitor.hover(nearbyCards[0]);
+    expect([...offerMarkers].map((marker) => marker.getAttribute('src'))).toEqual(markerSources);
+  });
+
   it('Позволяет открыть страницу входа и повторить запрос, когда список предложений недоступен', async () => {
     const visitor = userEvent.setup();
     apiMock.onGet('/offers').networkError();

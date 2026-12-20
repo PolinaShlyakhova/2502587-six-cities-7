@@ -25,7 +25,7 @@ export const fetchReviews = createAsyncThunk<ReviewData[], string, ApiRequestCon
   async (offerId, { extra, signal }) => {
     const { api } = extra;
     const { data: reviews } = await api.get<ReviewData[]>(`${ApiRoute.Comments}/${offerId}`, { signal });
-    return reviews.sort((firstReview, secondReview) => new Date(secondReview.date).getTime() - new Date(firstReview.date).getTime());
+    return reviews;
   }
 );
 
