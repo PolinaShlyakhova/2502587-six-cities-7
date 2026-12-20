@@ -1,5 +1,5 @@
 import { memo, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
 import { logout } from '../../store/slices/user-slice';
 import { selectAuthorizationStatus, selectUser } from '../../store/user-selectors';
@@ -8,6 +8,7 @@ import { AppRoute, AuthorizationStatus, TOKEN_NAME } from '../../const';
 
 function Header(): JSX.Element {
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
   const authorizationStatus = useAppSelector(selectAuthorizationStatus);
   const user = useAppSelector(selectUser);
   const favoriteCount = useAppSelector(selectFavoriteCount);
@@ -15,7 +16,8 @@ function Header(): JSX.Element {
   const handleLogoutClick = useCallback(() => {
     localStorage.removeItem(TOKEN_NAME);
     dispatch(logout());
-  }, [dispatch]);
+    navigate(AppRoute.Main, { replace: true });
+  }, [dispatch, navigate]);
 
   return (
     <header className="header">
@@ -42,9 +44,9 @@ function Header(): JSX.Element {
                     </Link>
                   </li>
                   <li className="header__nav-item">
-                    <Link className="header__nav-link" to={AppRoute.Main} onClick={handleLogoutClick}>
-                      <span className="header__signout">Sign out</span>
-                    </Link>
+                    <button className="button header__nav-link" type="button" onClick={handleLogoutClick}>
+                      <span className="header__signout">Log Out</span>
+                    </button>
                   </li>
                 </>
               ) : (

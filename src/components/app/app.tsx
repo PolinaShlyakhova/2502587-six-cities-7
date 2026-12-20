@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Navigate, Routes, Route } from 'react-router-dom';
 import { useAppDispatch } from '../../store/hooks';
 import { fetchOffers } from '../../store/slices/offers-slice';
 import { checkAuthorization } from '../../store/slices/user-slice';
@@ -33,7 +33,7 @@ function App(): JSX.Element {
       />
       <Route path={AppRoute.Offer} element={<OfferPage />}/>
       <Route path={AppRoute.NotFound} element={<NotFoundPage />} />
-      <Route path="*" element={<NotFoundPage />} />
+      <Route path="*" element={<Navigate to={AppRoute.NotFound} replace />} />
     </Routes>
   );
 }

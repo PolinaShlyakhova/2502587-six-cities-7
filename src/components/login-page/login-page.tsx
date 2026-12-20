@@ -1,20 +1,19 @@
 import { useState, type FormEvent, type ChangeEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import Header from '../header/header';
-import { useMountedRef } from '../../hooks/use-mounted-ref';
+import Spinner from '../spinner/spinner';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { login } from '../../store/slices/user-slice';
-import { selectAuthorizationError } from '../../store/user-selectors';
+import { selectAuthorizationError, selectAuthorizationStatus } from '../../store/user-selectors';
 import { changeCity } from '../../store/slices/offers-slice';
-import { AppRoute, CITIES, CityName } from '../../const';
+import { AppRoute, AuthorizationStatus, CITIES, CityName } from '../../const';
 import './login-page.css';
 
 const PASSWORD_PATTERN = '^(?=.*[a-zA-Z])(?=.*\\d).+$';
 
 function LoginPage() : JSX.Element {
-  const mountedRef = useMountedRef();
   const dispatch = useAppDispatch();
-  const navigate = useNavigate();
+  const authorizationStatus = useAppSelector(selectAuthorizationStatus);
   const authorizationError = useAppSelector(selectAuthorizationError);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -39,16 +38,17 @@ function LoginPage() : JSX.Element {
     const trimmedEmail = email.trim();
     const trimmedPassword = password.trim();
     if (trimmedEmail && trimmedPassword) {
-      const doLogin = async () => {
-        const resultAction = await dispatch(login({ email: trimmedEmail, password: trimmedPassword }));
-        if (mountedRef.current && login.fulfilled.match(resultAction)) {
-          navigate(AppRoute.Main);
-        }
-      };
-
-      void doLogin();
+      dispatch(login({ email: trimmedEmail, password: trimmedPassword }));
     }
   };
+
+  if (authorizationStatus === AuthorizationStatus.Unknown) {
+    return <Spinner />;
+  }
+
+  if (authorizationStatus === AuthorizationStatus.Authorized) {
+    return <Navigate to={AppRoute.Main} replace />;
+  }
 
   return (
     <div className="page page--gray page--login">

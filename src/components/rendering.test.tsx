@@ -82,7 +82,7 @@ describe('Шапка сайта', () => {
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', AppRoute.Login);
   });
 
-  it('Показывает данные пользователя, число избранных предложений и ссылку для выхода', () => {
+  it('Показывает данные пользователя, число избранных предложений и кнопку выхода', () => {
     const state = makeTestStore().getState();
     renderWithProviders(<Header />, {
       user: { ...state.user, user },
@@ -93,14 +93,14 @@ describe('Шапка сайта', () => {
     expect(profile).toHaveAttribute('href', AppRoute.Favorites);
     expect(within(profile).getByText('1')).toBeInTheDocument();
     expect(within(profile).getByRole('img', { name: 'User avatar' })).toHaveAttribute('src', user.avatarUrl);
-    expect(screen.getByRole('link', { name: 'Sign out' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Log Out' })).toBeInTheDocument();
   });
 });
 
 describe('Страница входа', () => {
   it('Показывает форму входа и ошибку авторизации из хранилища', () => {
     const state = makeTestStore().getState();
-    renderWithProviders(<LoginPage />, { user: { ...state.user, authorizationError: 'Неверный логин или пароль' } });
+    renderWithProviders(<LoginPage />, {user: { ...state.user, user: null, authorizationError: 'Неверный логин или пароль' },});
 
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     expect(screen.getByPlaceholderText('Email')).toHaveAttribute('type', 'email');
@@ -114,6 +114,7 @@ describe('Страница ошибки 404', () => {
   it('Показывает заголовок ошибки 404 и ссылку на главную', () => {
     renderWithProviders(<NotFoundPage />);
 
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '404 Not Found' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Вернуться на главную' })).toHaveAttribute('href', AppRoute.Main);
   });

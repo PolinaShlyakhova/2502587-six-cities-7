@@ -77,11 +77,30 @@ describe('Маршрутизация приложения', () => {
     expect(screen.getByTestId('router-location').textContent).toBe('/login');
   });
 
+  it('Ждёт проверки сеанса на /login и перенаправляет авторизованного пользователя на главную', async () => {
+    let respondToAuthorization!: (response: [number, typeof user]) => void;
+    const authorizationResponse = new Promise<[number, typeof user]>((resolve) => {
+      respondToAuthorization = resolve;
+    });
+    apiMock.onGet('/login').reply(() => authorizationResponse);
+    const { container } = renderAt(AppRoute.Login);
+
+    expect(container.querySelector('.spinner')).toBeInTheDocument();
+    expect(screen.getByTestId('router-location')).toHaveTextContent(AppRoute.Login);
+    expect(screen.queryByRole('heading', { name: 'Sign in' })).not.toBeInTheDocument();
+
+    respondToAuthorization([200, user]);
+
+    expect(await screen.findByRole('heading', { name: 'Cities' })).toBeInTheDocument();
+    expect(screen.getByTestId('router-location').textContent).toBe(AppRoute.Main);
+    expect(screen.getByRole('link', { name: new RegExp(user.email) })).toHaveAttribute('href', AppRoute.Favorites);
+  });
+
   it('Открывает главную с выбранным Амстердамом по ссылке со страницы входа', async () => {
     const visitor = userEvent.setup();
     renderAt(AppRoute.Login);
 
-    await visitor.click(screen.getByRole('link', { name: 'Amsterdam' }));
+    await visitor.click(await screen.findByRole('link', { name: 'Amsterdam' }));
 
     expect(await screen.findByText('We could not find any property available at the moment in Amsterdam')).toBeInTheDocument();
     expect(screen.getByTestId('router-location').textContent).toBe(AppRoute.Main);
@@ -173,7 +192,7 @@ describe('Маршрутизация приложения', () => {
     renderAt(path);
 
     expect(await screen.findByRole('heading', { name: '404 Not Found' })).toBeInTheDocument();
-    expect(screen.getByTestId('router-location').textContent).toBe(path);
+    expect(screen.getByTestId('router-location').textContent).toBe(AppRoute.NotFound);
 
     await visitor.click(screen.getByRole('link', { name: 'Вернуться на главную' }));
 
@@ -352,7 +371,7 @@ describe('Взаимодействие со страницами приложе�
     expect(await screen.findByText('Nothing yet saved.')).toBeInTheDocument();
     expect(screen.getByTestId('router-location').textContent).toBe(AppRoute.Favorites);
 
-    await visitor.click(screen.getByRole('link', { name: 'Sign out' }));
+    await visitor.click(screen.getByRole('button', { name: 'Log Out' }));
 
     expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument();
     expect(screen.getByTestId('router-location').textContent).toBe(AppRoute.Main);
@@ -373,7 +392,7 @@ describe('Взаимодействие со страницами приложе�
     apiMock.onGet(`/comments/${offer.id}`).reply(200, []);
     const { store } = renderAt(AppRoute.Login);
 
-    await visitor.type(screen.getByPlaceholderText('Email'), user.email);
+    await visitor.type(await screen.findByPlaceholderText('Email'), user.email);
     await visitor.type(screen.getByPlaceholderText('Password'), password);
     await visitor.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(apiMock.history.post).toHaveLength(1);
