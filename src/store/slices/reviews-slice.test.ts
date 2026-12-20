@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { review, newerReview } from '../../test-utils/fixtures';
 import { makeTestStore } from '../../test-utils/test-store';
-import reducer, { fetchReviews, postReview, selectIsReviewsLoading } from './reviews-slice';
+import { selectIsReviewPosting, selectIsReviewsLoading } from '../review-selectors';
+import reducer, { fetchReviews, postReview } from './reviews-slice';
 
 const initialState = reducer(undefined, { type: 'unknown' });
 const requestId = 'request';
@@ -70,6 +71,7 @@ describe('Редьюсер отзывов', () => {
 
     store.dispatch(fetchReviews.pending(requestId, offerId));
     expect(selectIsReviewsLoading(store.getState())).toBe(true);
+    expect(selectIsReviewPosting(store.getState())).toBe(false);
     store.dispatch(fetchReviews.pending(nextRequestId, nextOfferId));
     const abortError = { name: 'AbortError', message: 'Запрос отменён' };
     store.dispatch(fetchReviews.rejected(abortError, requestId, offerId));
@@ -79,7 +81,9 @@ describe('Редьюсер отзывов', () => {
     expect(selectIsReviewsLoading(store.getState())).toBe(false);
     store.dispatch(postReview.pending(requestId, reviewInput));
     expect(selectIsReviewsLoading(store.getState())).toBe(true);
+    expect(selectIsReviewPosting(store.getState())).toBe(true);
     store.dispatch(postReview.fulfilled(newerReview, requestId, reviewInput));
     expect(selectIsReviewsLoading(store.getState())).toBe(false);
+    expect(selectIsReviewPosting(store.getState())).toBe(false);
   });
 });

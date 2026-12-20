@@ -1,6 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import type { ApiRequestConfig, ApiRequestErrorConfig } from '../../api';
-import type { RootState } from '../store';
 import { ApiRoute } from '../../const';
 import type { ReviewData } from '../../types';
 
@@ -92,7 +91,3 @@ const reviewsSlice = createSlice({
 });
 
 export default reviewsSlice.reducer;
-export const selectReviews = (state: RootState) => state.reviews.reviews;
-export const selectIsReviewsLoading = ({ reviews }: RootState) =>
-  reviews.fetchRequestId !== null || reviews.postRequestId !== null;
-export const selectReviewError = (state: RootState) => state.reviews.reviewError;

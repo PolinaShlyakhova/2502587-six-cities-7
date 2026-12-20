@@ -222,11 +222,15 @@ describe('Форма отзыва', () => {
     expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
   });
 
-  it('Показывает ошибку отправки и сохраняет введённый отзыв для повторной попытки', async () => {
+  it('Блокирует форму при отправке и восстанавливает черновик после ошибки', async () => {
     const visitor = userEvent.setup();
     const api = axios.create();
     const apiMock = new MockAdapter(api, { onNoMatch: 'throwException' });
-    apiMock.onPost(`/comments/${offer.id}`).replyOnce(500);
+    let respondWithError!: (response: [number]) => void;
+    const response = new Promise<[number]>((resolve) => {
+      respondWithError = resolve;
+    });
+    apiMock.onPost(`/comments/${offer.id}`).replyOnce(() => response);
     renderWithProviders(<ReviewForm offerId={offer.id} />, undefined, api);
     const textbox = screen.getByRole('textbox', { name: 'Your review' });
     const rating = screen.getAllByRole('radio')[0];
@@ -238,8 +242,17 @@ describe('Форма отзыва', () => {
     await visitor.paste(comment);
     await visitor.click(submit);
 
-    expect(await screen.findByText('Не удалось отправить отзыв')).toBeInTheDocument();
+    expect(textbox).toBeDisabled();
+    screen.getAllByRole('radio').forEach((option) => expect(option).toBeDisabled());
+    expect(submit).toBeDisabled();
+    await visitor.click(submit);
     expect(apiMock.history.post).toHaveLength(1);
+
+    respondWithError([500]);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось отправить отзыв');
+    expect(textbox).toBeEnabled();
+    expect(rating).toBeEnabled();
     expect(textbox).toHaveValue(comment);
     expect(rating).toBeChecked();
     expect(submit).toBeEnabled();
@@ -251,16 +264,21 @@ describe('Форма отзыва', () => {
       expect(textbox).toHaveValue('');
       expect(rating).not.toBeChecked();
     });
+    expect(textbox).toBeEnabled();
+    expect(rating).toBeEnabled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(apiMock.history.post).toHaveLength(2);
   });
 
-  it('Проверяет длину текста и оценку, отправляет отзыв и очищает форму', async () => {
+  it('Проверяет длину текста и оценку и позволяет отправлять отзывы подряд', async () => {
     const visitor = userEvent.setup();
     const api = axios.create();
     const apiMock = new MockAdapter(api, { onNoMatch: 'throwException' });
     const url = `/comments/${offer.id}`;
-    const comment = 'A quiet apartment within walking distance of the city centre.';
+    const comment = 'a'.repeat(50);
+    const secondComment = 'b'.repeat(300);
     apiMock.onPost(url, { comment, rating: 5 }).reply(200, { ...review, comment, rating: 5 });
+    apiMock.onPost(url, { comment: secondComment, rating: 1 }).reply(200, { ...newerReview, comment: secondComment, rating: 1 });
     renderWithProviders(<ReviewForm offerId={offer.id} />, undefined, api);
     const textbox = screen.getByRole('textbox', { name: 'Your review' });
     const radio = screen.getAllByRole('radio')[0];
@@ -271,7 +289,7 @@ describe('Форма отзыва', () => {
     expect(submit).toBeDisabled();
 
     await visitor.clear(textbox);
-    await visitor.type(textbox, 'Short review');
+    await visitor.paste('a'.repeat(49));
     await visitor.click(radio);
 
     expect(radio).toBeChecked();
@@ -292,7 +310,20 @@ describe('Форма отзыва', () => {
       expect(textbox).toHaveValue('');
       expect(radio).not.toBeChecked();
     });
-    expect(apiMock.history.post.map((request) => request.url)).toEqual([url]);
+    expect(submit).toBeDisabled();
+
+    const oneStar = screen.getAllByRole('radio')[4];
+    await visitor.click(oneStar);
+    await visitor.click(textbox);
+    await visitor.paste(secondComment);
+    expect(submit).toBeEnabled();
+    await visitor.click(submit);
+
+    await waitFor(() => {
+      expect(textbox).toHaveValue('');
+      expect(oneStar).not.toBeChecked();
+    });
+    expect(apiMock.history.post.map((request) => request.url)).toEqual([url, url]);
     expect(submit).toBeDisabled();
   });
 });
