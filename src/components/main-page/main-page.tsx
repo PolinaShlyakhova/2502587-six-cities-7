@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import classNames from 'classnames';
 import Header from '../header/header';
 import OffersList from '../offers-list/offers-list';
 import Map from '../map/map';
@@ -51,7 +52,7 @@ function MainPage(): JSX.Element {
   return (
     <div className="page page--gray page--main">
       <Header />
-      <main className="page__main page__main--index">
+      <main className={classNames('page__main page__main--index', { 'page__main--index-empty': !hasOffers })}>
         <h1 className="visually-hidden">Cities</h1>
         <div className="tabs">
           <section className="locations container">

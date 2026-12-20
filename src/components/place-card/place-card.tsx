@@ -76,6 +76,7 @@ function PlaceCard({offer, variant = PlaceCardVariant.Cities, isActive = false, 
               'place-card__bookmark-button--active': isFavorite,
             })}
             type="button"
+            disabled={authorizationStatus === AuthorizationStatus.Unknown}
             onClick={handleFavoriteClick}
           >
             <svg className="place-card__bookmark-icon" width="18" height="19">
@@ -86,7 +87,7 @@ function PlaceCard({offer, variant = PlaceCardVariant.Cities, isActive = false, 
         </div>
         <div className="place-card__rating rating">
           <div className="place-card__stars rating__stars">
-            <span style={{ width: `${rating * RATING_PERCENT_PER_POINT}%` }}></span>
+            <span style={{ width: `${Math.round(rating) * RATING_PERCENT_PER_POINT}%` }}></span>
             <span className="visually-hidden">Rating</span>
           </div>
         </div>

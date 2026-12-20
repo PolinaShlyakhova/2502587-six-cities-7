@@ -20,7 +20,7 @@ export type Offer = {
   location: Location;
   isFavorite: boolean;
   isPremium: boolean;
-  rating: Rating;
+  rating: number;
   previewImage: string;
 };
 

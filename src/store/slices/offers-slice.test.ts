@@ -168,7 +168,7 @@ describe('Селекторы предложений', () => {
   });
 
   it('Фильтрует предложения по городу, сортирует их и переиспользует результат при посторонних обновлениях', () => {
-    const cheaperOffer = { ...otherOffer, price: offer.price - 10 };
+    const cheaperOffer = { ...otherOffer, price: offer.price - 10, rating: offer.rating + 0.1 };
     const offers = [offer, cologneOffer, cheaperOffer];
     const store = makeTestStore({ offers: { ...initialState, offers } });
     const sorted = selectSortedOffers(store.getState());
@@ -179,6 +179,12 @@ describe('Селекторы предложений', () => {
 
     store.dispatch(changeSortType('price-low'));
     expect(selectSortedOffers(store.getState())).toEqual([cheaperOffer, offer]);
+    store.dispatch(changeSortType('price-high'));
+    expect(selectSortedOffers(store.getState())).toEqual([offer, cheaperOffer]);
+    store.dispatch(changeSortType('rating'));
+    expect(selectSortedOffers(store.getState())).toEqual([cheaperOffer, offer]);
+    store.dispatch(changeSortType('popular'));
+    expect(selectSortedOffers(store.getState())).toEqual([offer, cheaperOffer]);
     expect(store.getState().offers.offers).toEqual([offer, cologneOffer, cheaperOffer]);
 
     store.dispatch(changeCity(CITIES[1]));

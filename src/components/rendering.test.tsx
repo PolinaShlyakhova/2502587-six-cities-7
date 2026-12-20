@@ -163,6 +163,12 @@ describe('Карточка предложения', () => {
     expect(screen.getByRole('button', { name: 'In bookmarks' })).toBeInTheDocument();
     expect(screen.queryByText('Premium')).not.toBeInTheDocument();
   });
+
+  it.each([[3.1, '60%'], [4.5, '100%']])('Округляет рейтинг %s до целого числа звёзд', (rating, width) => {
+    const { container } = renderWithProviders(<PlaceCard offer={{ ...offer, rating }} />);
+
+    expect(container.querySelector('.place-card__stars > span')).toHaveStyle({ width });
+  });
 });
 
 describe('Отзыв', () => {

@@ -63,10 +63,17 @@ afterEach(() => {
 });
 
 describe('Маршрутизация приложения', () => {
-  it('Отображает главную страницу по адресу /', async () => {
-    renderAt('/');
+  it('Отображает шесть городов и выбирает Париж при запуске', async () => {
+    renderAt(AppRoute.Main);
 
     expect(await screen.findByRole('heading', { name: 'Cities' })).toBeInTheDocument();
+    const [cityList] = within(screen.getByRole('main')).getAllByRole('list');
+    const cityLinks = within(cityList).getAllByRole('link');
+    expect(cityLinks.map((link) => link.textContent)).toEqual([
+      'Paris', 'Cologne', 'Brussels', 'Amsterdam', 'Hamburg', 'Dusseldorf',
+    ]);
+    expect(cityLinks.filter((link) => link.classList.contains('tabs__item--active'))).toEqual([cityLinks[0]]);
+    expect(screen.getByText('1 places to stay in Paris')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: offer.title })).toHaveAttribute('href', '/offer/paris-apartment');
   });
 
@@ -304,6 +311,7 @@ describe('Взаимодействие со страницами приложе�
     renderAt(AppRoute.Main);
 
     expect(await screen.findByText('2 places to stay in Paris')).toBeInTheDocument();
+    expect(screen.getByRole('main')).not.toHaveClass('page__main--index-empty');
     expect(screen.getAllByRole('article')[0]).toHaveTextContent(offer.title);
 
     await visitor.click(screen.getByText('Popular', { selector: '.places__sorting-type' }));
@@ -312,40 +320,69 @@ describe('Взаимодействие со страницами приложе�
 
     await visitor.click(screen.getByRole('link', { name: 'Cologne' }));
     expect(screen.getByText('1 places to stay in Cologne')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Cologne' })).toHaveClass('tabs__item--active');
+    expect(screen.getByRole('link', { name: 'Paris' })).not.toHaveClass('tabs__item--active');
     expect(screen.getByRole('article')).toHaveTextContent(cologneOffer.title);
 
     await visitor.click(screen.getByRole('link', { name: 'Brussels' }));
+    expect(screen.getByText('No places to stay available')).toBeInTheDocument();
     expect(screen.getByText('We could not find any property available at the moment in Brussels')).toBeInTheDocument();
+    expect(screen.getByRole('main')).toHaveClass('page__main--index-empty');
     expect(screen.queryByRole('article')).not.toBeInTheDocument();
+
+    await visitor.click(screen.getByRole('link', { name: 'Paris' }));
+    expect(screen.getByRole('main')).not.toHaveClass('page__main--index-empty');
+    expect(screen.getAllByRole('article')).toHaveLength(2);
   });
 
   it('Переводит гостя к форме входа при клике на закладку в карточке', async () => {
     const visitor = userEvent.setup();
     renderAt(AppRoute.Main);
 
-    await visitor.click(await screen.findByRole('button', { name: 'To bookmarks' }));
+    const bookmark = await screen.findByRole('button', { name: 'To bookmarks' });
+    await waitFor(() => expect(bookmark).toBeEnabled());
+    await visitor.click(bookmark);
 
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     expect(screen.getByTestId('router-location').textContent).toBe(AppRoute.Login);
     expect(apiMock.history.post).toHaveLength(0);
   });
 
-  it('Добавляет предложение в избранное из карточки и обновляет счётчик в шапке', async () => {
+  it('Переключает закладку в карточке после проверки сеанса и обновляет счётчик в шапке', async () => {
     const visitor = userEvent.setup();
-    apiMock.onGet('/login').reply(200, user);
-    const url = `/favorite/${offer.id}/1`;
-    apiMock.onPost(url).reply(200, { ...offer, isFavorite: true });
+    let respondToAuthorization!: (response: [number, typeof user]) => void;
+    const authorizationResponse = new Promise<[number, typeof user]>((resolve) => {
+      respondToAuthorization = resolve;
+    });
+    apiMock.onGet('/login').reply(() => authorizationResponse);
+    const addUrl = `/favorite/${offer.id}/1`;
+    const removeUrl = `/favorite/${offer.id}/0`;
+    apiMock.onPost(addUrl).reply(200, { ...offer, isFavorite: true });
+    apiMock.onPost(removeUrl).reply(200, { ...offer, isFavorite: false });
     renderAt(AppRoute.Main);
 
+    const bookmark = await screen.findByRole('button', { name: 'To bookmarks' });
+    expect(bookmark).toBeDisabled();
+    await visitor.click(bookmark);
+    expect(screen.getByTestId('router-location').textContent).toBe(AppRoute.Main);
+    expect(apiMock.history.post).toHaveLength(0);
+
+    respondToAuthorization([200, user]);
+
     const profile = await screen.findByRole('link', { name: new RegExp(user.email) });
+    expect(bookmark).toBeEnabled();
     expect(within(profile).getByText('0')).toBeInTheDocument();
 
-    const card = screen.getByRole('article');
-    await visitor.click(within(card).getByRole('button', { name: 'To bookmarks' }));
-
-    expect(await within(card).findByRole('button', { name: 'In bookmarks' })).toBeInTheDocument();
+    await visitor.click(bookmark);
+    expect(await screen.findByRole('button', { name: 'In bookmarks' })).toBe(bookmark);
+    expect(bookmark).toHaveClass('place-card__bookmark-button--active');
     expect(within(profile).getByText('1')).toBeInTheDocument();
-    expect(apiMock.history.post.map((request) => request.url)).toEqual([url]);
+
+    await visitor.click(bookmark);
+    expect(await screen.findByRole('button', { name: 'To bookmarks' })).toBe(bookmark);
+    expect(bookmark).not.toHaveClass('place-card__bookmark-button--active');
+    expect(within(profile).getByText('0')).toBeInTheDocument();
+    expect(apiMock.history.post.map((request) => request.url)).toEqual([addUrl, removeUrl]);
   });
 
   it('Выполняет вход, открывает избранное через шапку и позволяет выйти', async () => {
