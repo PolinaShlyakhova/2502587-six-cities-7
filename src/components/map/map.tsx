@@ -1,20 +1,26 @@
 import { useEffect, useRef, memo } from 'react';
 import L from 'leaflet';
 import type { Offer, City } from '../../types';
-import { ICON_SIZE, ICON_ANCHOR } from '../../const';
+import { MarkerGeometry } from '../../const';
 import 'leaflet/dist/leaflet.css';
 
-const defaultIcon = L.icon({
-  iconUrl: '/img/pin.svg',
-  iconSize: ICON_SIZE,
-  iconAnchor: ICON_ANCHOR,
-});
+const TileLayer = {
+  Url: 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
+  Attribution: '&copy; OpenStreetMap contributors',
+  MaxZoom: 19,
+} as const;
 
-const activeIcon = L.icon({
-  iconUrl: '/img/pin-active.svg',
-  iconSize: ICON_SIZE,
-  iconAnchor: ICON_ANCHOR,
-});
+const ACTIVE_MARKER_Z_INDEX_OFFSET = 1000;
+
+const markerIconOptions = {
+  iconSize: L.point(...MarkerGeometry.Size),
+  iconAnchor: L.point(...MarkerGeometry.Anchor),
+};
+
+const MarkerIcon = {
+  Default: L.icon({ ...markerIconOptions, iconUrl: '/img/pin.svg' }),
+  Active: L.icon({ ...markerIconOptions, iconUrl: '/img/pin-active.svg' }),
+} as const;
 
 type MapProps = {
   offers: Offer[];
@@ -24,67 +30,65 @@ type MapProps = {
 };
 
 function Map({ offers, city, selectedOfferId, className = 'cities__map' }: MapProps): JSX.Element {
-  const mapRef = useRef<HTMLDivElement>(null);
-  const mapInstanceRef = useRef<L.Map | null>(null);
-  const markersRef = useRef<Record<string, L.Marker>>({});
+  const mapContainerReference = useRef<HTMLDivElement>(null);
+  const mapInstanceReference = useRef<L.Map | null>(null);
+  const markerReferences = useRef<Record<string, L.Marker>>({});
 
   useEffect(() => {
-    if (mapRef.current !== null && mapInstanceRef.current === null) {
-      mapRef.current.innerHTML = '';
-
-      const map = L.map(mapRef.current, {
+    if (mapContainerReference.current !== null && mapInstanceReference.current === null) {
+      const map = L.map(mapContainerReference.current, {
         center: [city.location.latitude, city.location.longitude],
         zoom: city.location.zoom,
       });
 
-      L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors',
-        maxZoom: 19,
+      L.tileLayer(TileLayer.Url, {
+        attribution: TileLayer.Attribution,
+        maxZoom: TileLayer.MaxZoom,
       }).addTo(map);
 
-      mapInstanceRef.current = map;
+      mapInstanceReference.current = map;
     }
 
     return () => {
-      if (mapInstanceRef.current) {
-        mapInstanceRef.current.remove();
-        mapInstanceRef.current = null;
-        markersRef.current = {};
+      if (mapInstanceReference.current) {
+        mapInstanceReference.current.remove();
+        mapInstanceReference.current = null;
+        markerReferences.current = {};
       }
     };
   }, [city]);
 
   useEffect(() => {
-    const map = mapInstanceRef.current;
+    const map = mapInstanceReference.current;
     if (!map) {
       return;
     }
 
     offers.forEach((offer) => {
-      if (!markersRef.current[offer.id]) {
+      if (!markerReferences.current[offer.id]) {
         const marker = L.marker(
           [offer.location.latitude, offer.location.longitude],
-          { icon: defaultIcon }
+          { icon: MarkerIcon.Default }
         ).addTo(map);
 
-        markersRef.current[offer.id] = marker;
+        markerReferences.current[offer.id] = marker;
       }
     });
   }, [offers]);
 
   useEffect(() => {
-    Object.entries(markersRef.current).forEach(([id, marker]) => {
-      if (id === selectedOfferId) {
-        marker.setIcon(activeIcon);
-        marker.setZIndexOffset(1000);
+    Object.entries(markerReferences.current).forEach(([offerId, marker]) => {
+      if (offerId === selectedOfferId) {
+        marker.setIcon(MarkerIcon.Active);
+        marker.setZIndexOffset(ACTIVE_MARKER_Z_INDEX_OFFSET);
       } else {
-        marker.setIcon(defaultIcon);
+        marker.setIcon(MarkerIcon.Default);
         marker.setZIndexOffset(0);
       }
     });
   }, [selectedOfferId]);
 
-  return <div className={`map ${className}`} ref={mapRef} style={{ height: '100%' }} />;
+  return <div className={`map ${className}`} ref={mapContainerReference} style={{ height: '100%' }} />;
 }
 
 const MemoizedMap = memo(Map);

@@ -1,85 +1,122 @@
-import { createSlice, createAsyncThunk, type PayloadAction } from '@reduxjs/toolkit';
-import type { AxiosInstance, AxiosError } from 'axios';
-import { AuthorizationStatus } from '../../const';
-import type { AuthStatus, UserData } from '../../types';
+import { createAction, createSlice, createAsyncThunk } from '@reduxjs/toolkit';
+import type { AxiosError } from 'axios';
+import { isServerUnavailable, type ApiRequestErrorConfig } from '../../api';
+import { ApiRoute, AuthorizationStatus, TOKEN_HEADER, TOKEN_NAME } from '../../const';
+import type { UserData } from '../../types';
 
-type ExtraArgument = { api: AxiosInstance };
-type AuthData = { email: string; password: string };
-
-export type UserState = {
-  authorizationStatus: AuthStatus;
-  user: UserData | null;
-  authError: string | null;
+type Credentials = { email: string; password: string };
+type LoginResponse = UserData & { token: string };
+type LoginErrorDetail = { property: string; messages: string[] };
+type LoginErrorResponse = {
+  message: string;
+  details?: LoginErrorDetail[];
 };
 
-const initialState: UserState = {
-  authorizationStatus: AuthorizationStatus.Unknown,
-  user: null,
-  authError: null,
+type UserState = {
+  user: UserData | null | typeof AuthorizationStatus.Unknown;
+  authorizationError: string | null;
+  logoutError: string | null;
 };
+
+const INITIAL_STATE: UserState = {
+  user: AuthorizationStatus.Unknown,
+  authorizationError: null,
+  logoutError: null,
+};
+
+const AUTH_SERVER_ERROR = 'Сервер недоступен. Попробуйте войти позже.';
 
 export const login = createAsyncThunk<
   UserData,
-  AuthData,
-  { extra: ExtraArgument; rejectValue: string }
+  Credentials,
+  ApiRequestErrorConfig
 >(
   'user/login',
   async ({ email, password }, { extra, rejectWithValue }) => {
     try {
       const { api } = extra;
-      const { data } = await api.post<UserData & { token: string }>('/login', { email, password });
-      localStorage.setItem('six-cities-token', data.token);
+      const { data } = await api.post<LoginResponse>(ApiRoute.Login, { email, password });
+      localStorage.setItem(TOKEN_NAME, data.token);
       return data;
     } catch (error) {
-      const axiosError = error as AxiosError<{ message: string; details?: { property: string; messages: string[] }[] }>;
+      if (isServerUnavailable(error)) {
+        return rejectWithValue(AUTH_SERVER_ERROR);
+      }
+      const axiosError = error as AxiosError<LoginErrorResponse>;
       const detailMessage = axiosError.response?.data?.details?.[0]?.messages?.[0];
       return rejectWithValue(detailMessage || axiosError.response?.data?.message || 'Неверный логин или пароль');
     }
   }
 );
 
-export const checkAuth = createAsyncThunk<UserData, undefined, { extra: ExtraArgument }>(
-  'user/checkAuth',
-  async (_, { extra }) => {
+export const checkAuthorization = createAsyncThunk<UserData, undefined, ApiRequestErrorConfig>(
+  'user/checkAuthorization',
+  async (...[, { extra, rejectWithValue }]) => {
     const { api } = extra;
-    const { data } = await api.get<UserData>('/login');
-    return data;
+    try {
+      const { data } = await api.get<UserData>(ApiRoute.Login);
+      return data;
+    } catch (error) {
+      if (isServerUnavailable(error)) {
+        return rejectWithValue(AUTH_SERVER_ERROR);
+      }
+      throw error;
+    }
+  }
+);
+
+export const logout = createAction('user/logout');
+
+export const endSession = createAsyncThunk<void, undefined, ApiRequestErrorConfig>(
+  'user/endSession',
+  async (...[, { dispatch, extra, rejectWithValue }]) => {
+    const token = localStorage.getItem(TOKEN_NAME);
+    localStorage.removeItem(TOKEN_NAME);
+    dispatch(logout());
+
+    if (token) {
+      try {
+        await extra.api.delete(ApiRoute.Logout, { headers: { [TOKEN_HEADER]: token } });
+      } catch {
+        return rejectWithValue('Не удалось завершить сеанс на сервере.');
+      }
+    }
   }
 );
 
 const userSlice = createSlice({
   name: 'user',
-  initialState,
-  reducers: {
-    requireAuthorization(state, action: PayloadAction<AuthStatus>) {
-      state.authorizationStatus = action.payload;
-    },
-    logout(state) {
-      state.authorizationStatus = AuthorizationStatus.NoAuth;
-      state.user = null;
-    },
-  },
+  initialState: INITIAL_STATE,
+  reducers: {},
   extraReducers: (builder) => {
     builder
+      .addCase(logout, (state) => {
+        state.user = null;
+        state.logoutError = null;
+      })
       .addCase(login.pending, (state) => {
-        state.authError = null;
+        state.authorizationError = null;
+        state.logoutError = null;
       })
       .addCase(login.fulfilled, (state, action) => {
         state.user = action.payload;
-        state.authorizationStatus = AuthorizationStatus.Auth;
       })
       .addCase(login.rejected, (state, action) => {
-        state.authError = action.payload || 'Ошибка авторизации';
+        state.authorizationError = action.payload || 'Ошибка авторизации';
       })
-      .addCase(checkAuth.fulfilled, (state, action) => {
+      .addCase(checkAuthorization.fulfilled, (state, action) => {
         state.user = action.payload;
-        state.authorizationStatus = AuthorizationStatus.Auth;
       })
-      .addCase(checkAuth.rejected, (state) => {
-        state.authorizationStatus = AuthorizationStatus.NoAuth;
+      .addCase(checkAuthorization.rejected, (state, action) => {
+        state.user = null;
+        if (action.payload) {
+          state.authorizationError = action.payload;
+        }
+      })
+      .addCase(endSession.rejected, (state, action) => {
+        state.logoutError = action.payload ?? null;
       });
   },
 });
 
 export default userSlice.reducer;
-export const { requireAuthorization, logout } = userSlice.actions;

@@ -1,14 +1,15 @@
 import axios from 'axios';
 import MockAdapter from 'axios-mock-adapter';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TOKEN_HEADER, TOKEN_NAME } from '../const';
 import { fullOffer, newerReview, offer, otherOffer, review, user } from '../test-utils/fixtures';
-import { fetchFavorites, fetchNearbyOffers, fetchOfferDetails, fetchOffers, toggleFavorite } from './slices/offers-slice';
+import {changeCity, changeSortType, fetchFavorites, fetchNearbyOffers, fetchOfferDetails, fetchOffers, toggleFavorite,} from './slices/offers-slice';
 import { fetchReviews, postReview } from './slices/reviews-slice';
-import { checkAuth } from './slices/user-slice';
+import { checkAuthorization, endSession, login, logout } from './slices/user-slice';
 
 const api = axios.create();
 const dispatch = vi.fn();
-const getState = () => undefined;
+const getState = () => ({ offers: { favoritesRequest: null } });
 const extra = { api };
 const detailsUrl = `/offers/${offer.id}`;
 const nearbyUrl = `${detailsUrl}/nearby`;
@@ -19,6 +20,34 @@ const offerListRequests = [
   { thunk: fetchFavorites, url: '/favorite', message: 'Не удалось загрузить избранное.' },
 ];
 let apiMock: MockAdapter;
+
+describe('Типы действий Redux', () => {
+  it('Использует имена слайсов как домены синхронных действий', () => {
+    expect([changeCity.type, changeSortType.type, logout.type]).toEqual([
+      'offers/changeCity',
+      'offers/changeSortType',
+      'user/logout',
+    ]);
+  });
+
+  it('Использует формат домен/действие для префиксов thunk', () => {
+    expect([
+      fetchOffers, fetchOfferDetails, fetchNearbyOffers, fetchFavorites, toggleFavorite,
+      fetchReviews, postReview, login, checkAuthorization, endSession,
+    ].map((thunk) => thunk.typePrefix)).toEqual([
+      'offers/fetchOffers',
+      'offers/fetchOfferDetails',
+      'offers/fetchNearbyOffers',
+      'offers/fetchFavorites',
+      'offers/toggleFavorite',
+      'reviews/fetchReviews',
+      'reviews/postReview',
+      'user/login',
+      'user/checkAuthorization',
+      'user/endSession',
+    ]);
+  });
+});
 
 beforeEach(() => {
   apiMock = new MockAdapter(api, { onNoMatch: 'throwException' });
@@ -86,7 +115,7 @@ describe('Асинхронные операции', () => {
     const updated = { ...offer, isFavorite };
     apiMock.onPost(`/favorite/${offer.id}/${status}`).reply(200, updated);
 
-    const action = await toggleFavorite({ offerId: offer.id, status })(dispatch, getState, extra);
+    const action = await toggleFavorite({ offerId: offer.id, isFavorite: !isFavorite })(dispatch, getState, extra);
 
     expect(action).toMatchObject({ type: toggleFavorite.fulfilled.type, payload: updated });
   });
@@ -95,7 +124,7 @@ describe('Асинхронные операции', () => {
     const url = `/favorite/${offer.id}/1`;
     apiMock.onPost(url).reply(500);
 
-    const action = await toggleFavorite({ offerId: offer.id, status: 1 })(dispatch, getState, extra);
+    const action = await toggleFavorite({ offerId: offer.id, isFavorite: false })(dispatch, getState, extra);
 
     expect(action).toMatchObject({
       type: toggleFavorite.rejected.type, payload: 'Не удалось изменить статус избранного',
@@ -103,12 +132,12 @@ describe('Асинхронные операции', () => {
     expect(apiMock.history.post.map((request) => request.url)).toEqual([url]);
   });
 
-  it('Возвращает отзывы от новых к старым', async () => {
+  it('Загружает отзывы запрошенного предложения', async () => {
     apiMock.onGet(commentsUrl).reply(200, [review, newerReview]);
 
     const action = await fetchReviews(offer.id)(dispatch, getState, extra);
 
-    expect(action).toMatchObject({ type: fetchReviews.fulfilled.type, payload: [newerReview, review] });
+    expect(action).toMatchObject({ type: fetchReviews.fulfilled.type, payload: [review, newerReview] });
   });
 
   it('Возвращает ошибку загрузки отзывов', async () => {
@@ -140,16 +169,88 @@ describe('Асинхронные операции', () => {
   it('Возвращает данные текущего пользователя после проверки авторизации', async () => {
     apiMock.onGet('/login').reply(200, user);
 
-    const action = await checkAuth()(dispatch, getState, extra);
+    const action = await checkAuthorization()(dispatch, getState, extra);
 
-    expect(action).toMatchObject({ type: checkAuth.fulfilled.type, payload: user });
+    expect(action).toMatchObject({ type: checkAuthorization.fulfilled.type, payload: user });
   });
 
   it('Возвращает ошибку проверки авторизации при ответе HTTP 401', async () => {
     apiMock.onGet('/login').reply(401);
 
-    const action = await checkAuth()(dispatch, getState, extra);
+    const action = await checkAuthorization()(dispatch, getState, extra);
 
-    expect(action).toMatchObject({ type: checkAuth.rejected.type, error: { message: 'Request failed with status code 401' } });
+    expect(action).toMatchObject({ type: checkAuthorization.rejected.type, error: { message: 'Request failed with status code 401' } });
+  });
+});
+
+describe('Сеанс пользователя', () => {
+  const credentials = { email: user.email, password: 'Password42' };
+  const token = 'session-token';
+  let previousToken: string | null;
+
+  beforeEach(() => {
+    previousToken = localStorage.getItem(TOKEN_NAME);
+    localStorage.removeItem(TOKEN_NAME);
+  });
+
+  afterEach(() => {
+    if (previousToken === null) {
+      localStorage.removeItem(TOKEN_NAME);
+    } else {
+      localStorage.setItem(TOKEN_NAME, previousToken);
+    }
+  });
+
+  it('Сохраняет токен после успешного входа', async () => {
+    apiMock.onPost('/login', credentials).reply(200, { ...user, token });
+
+    const action = await login(credentials)(dispatch, getState, extra);
+
+    expect(action).toMatchObject({ type: login.fulfilled.type, payload: user });
+    expect(localStorage.getItem(TOKEN_NAME)).toBe(token);
+  });
+
+  it('Передаёт сообщение сервера о неверных данных входа', async () => {
+    const message = 'Проверьте пароль';
+    apiMock.onPost('/login', credentials).reply(400, {
+      message: 'Ошибка входа',
+      details: [{ property: 'password', messages: [message] }],
+    });
+
+    const action = await login(credentials)(dispatch, getState, extra);
+
+    expect(action).toMatchObject({ type: login.rejected.type, payload: message });
+    expect(localStorage.getItem(TOKEN_NAME)).toBeNull();
+  });
+
+  it('Распознаёт недоступность сервера при проверке сеанса', async () => {
+    apiMock.onGet('/login').networkError();
+
+    const action = await checkAuthorization()(dispatch, getState, extra);
+
+    expect(action).toMatchObject({
+      type: checkAuthorization.rejected.type,
+      payload: 'Сервер недоступен. Попробуйте войти позже.',
+    });
+  });
+
+  it('Завершает текущий сеанс на сервере и удаляет токен', async () => {
+    localStorage.setItem(TOKEN_NAME, token);
+    apiMock.onDelete('/logout').reply(204);
+
+    const action = await endSession()(dispatch, getState, extra);
+
+    expect(action.type).toBe(endSession.fulfilled.type);
+    expect(dispatch).toHaveBeenCalledWith(logout());
+    expect(apiMock.history.delete[0].headers?.[TOKEN_HEADER]).toBe(token);
+    expect(localStorage.getItem(TOKEN_NAME)).toBeNull();
+  });
+
+  it('Завершает локальный сеанс без запроса, если токен отсутствует', async () => {
+    const action = await endSession()(dispatch, getState, extra);
+
+    expect(action.type).toBe(endSession.fulfilled.type);
+    expect(dispatch).toHaveBeenCalledWith(logout());
+    expect(apiMock.history.delete).toHaveLength(0);
   });
 });

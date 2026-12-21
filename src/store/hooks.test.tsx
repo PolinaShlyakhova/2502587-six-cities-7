@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { CITIES } from '../const';
 import { makeTestStore } from '../test-utils/test-store';
 import { useAppDispatch, useAppSelector } from './hooks';
-import { changeCity, changeSortType } from './slices/offers-slice';
+import { changeCity, changeSortType, selectSortType } from './slices/offers-slice';
 
 function createHookContext() {
   const store = makeTestStore();
@@ -31,7 +31,7 @@ describe('Redux hooks', () => {
 
   it('useAppSelector возвращает новое значение после обновления хранилища', () => {
     const { store, wrapper } = createHookContext();
-    const { result } = renderHook(() => useAppSelector((state) => state.offers.sortType), { wrapper });
+    const { result } = renderHook(() => useAppSelector(selectSortType), { wrapper });
 
     expect(result.current).toBe('popular');
 

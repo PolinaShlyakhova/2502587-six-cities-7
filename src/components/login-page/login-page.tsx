@@ -1,16 +1,23 @@
 import { useState, type FormEvent, type ChangeEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import Header from '../header/header';
+import Spinner from '../spinner/spinner';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { login } from '../../store/slices/user-slice';
-import { AppRoute } from '../../const';
+import { selectAuthorizationError, selectAuthorizationStatus } from '../../store/user-selectors';
+import { changeCity } from '../../store/slices/offers-slice';
+import { AppRoute, AuthorizationStatus, CITIES } from '../../const';
+import './login-page.css';
+
+const PASSWORD_PATTERN = '^(?=.*[a-zA-Z])(?=.*\\d).+$';
 
 function LoginPage() : JSX.Element {
   const dispatch = useAppDispatch();
-  const navigate = useNavigate();
-  const { authError } = useAppSelector((state) => state.user);
+  const authorizationStatus = useAppSelector(selectAuthorizationStatus);
+  const authorizationError = useAppSelector(selectAuthorizationError);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [shortcutCity] = useState(() => CITIES[Math.floor(Math.random() * CITIES.length)]);
 
   const handleEmailChange = (evt: ChangeEvent<HTMLInputElement>) => {
     setEmail(evt.target.value);
@@ -20,21 +27,26 @@ function LoginPage() : JSX.Element {
     setPassword(evt.target.value);
   };
 
-  const handleSubmit = (evt: FormEvent<HTMLFormElement>) => {
+  const handleCityClick = () => {
+    dispatch(changeCity(shortcutCity));
+  };
+
+  const handleLoginFormSubmit = (evt: FormEvent<HTMLFormElement>) => {
     evt.preventDefault();
     const trimmedEmail = email.trim();
     const trimmedPassword = password.trim();
     if (trimmedEmail && trimmedPassword) {
-      const doLogin = async () => {
-        const resultAction = await dispatch(login({ email: trimmedEmail, password: trimmedPassword }));
-        if (login.fulfilled.match(resultAction)) {
-          navigate(AppRoute.Main);
-        }
-      };
-
-      void doLogin();
+      dispatch(login({ email: trimmedEmail, password: trimmedPassword }));
     }
   };
+
+  if (authorizationStatus === AuthorizationStatus.Unknown) {
+    return <Spinner />;
+  }
+
+  if (authorizationStatus === AuthorizationStatus.Authorized) {
+    return <Navigate to={AppRoute.Main} replace />;
+  }
 
   return (
     <div className="page page--gray page--login">
@@ -43,8 +55,8 @@ function LoginPage() : JSX.Element {
         <div className="page__login-container container">
           <section className="login">
             <h1 className="login__title">Sign in</h1>
-            {authError && <p className="login__error">{authError}</p>}
-            <form className="login__form form" action="#" method="post" onSubmit={handleSubmit}>
+            {authorizationError && <p className="login__error" role="alert">{authorizationError}</p>}
+            <form className="login__form form" onSubmit={handleLoginFormSubmit}>
               <div className="login__input-wrapper form__input-wrapper">
                 <label className="visually-hidden">E-mail</label>
                 <input
@@ -65,7 +77,7 @@ function LoginPage() : JSX.Element {
                   name="password"
                   placeholder="Password"
                   required
-                  pattern="^(?=.*[a-zA-Z])(?=.*\d).+$"
+                  pattern={PASSWORD_PATTERN}
                   title="Пароль должен содержать хотя бы одну букву и одну цифру"
                   value={password}
                   onChange={handlePasswordChange}
@@ -76,9 +88,9 @@ function LoginPage() : JSX.Element {
           </section>
           <section className="locations locations--login locations--current">
             <div className="locations__item">
-              <a className="locations__item-link" href="#">
-                <span>Amsterdam</span>
-              </a>
+              <Link className="locations__item-link" to={AppRoute.Main} onClick={handleCityClick}>
+                <span>{shortcutCity.name}</span>
+              </Link>
             </div>
           </section>
         </div>

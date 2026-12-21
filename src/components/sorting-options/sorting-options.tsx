@@ -1,27 +1,30 @@
-import { useState, memo } from 'react';
+import { useReducer, memo } from 'react';
 import classNames from 'classnames';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
-import { changeSortType } from '../../store/slices/offers-slice';
+import { changeSortType, selectSortType } from '../../store/slices/offers-slice';
 import { SORT_TYPES } from '../../const';
 import type { SortType } from '../../types';
 
-function SortingOptions(): JSX.Element {
-  const [isOpen, setIsOpen] = useState(false);
-  const dispatch = useAppDispatch();
-  const currentSort = useAppSelector((state) => state.offers.sortType) ;
+function sortMenuReducer(isOpen: boolean, action: 'toggle' | 'close'): boolean {
+  return action === 'toggle' && !isOpen;
+}
 
-  const handleSortClick = (type: SortType) => {
-    dispatch(changeSortType(type));
-    setIsOpen(false);
+function SortingOptions(): JSX.Element {
+  const [isOpen, dispatchMenu] = useReducer(sortMenuReducer, false);
+  const dispatch = useAppDispatch();
+  const currentSort = useAppSelector(selectSortType);
+
+  const handleSortMenuClick = () => {
+    dispatchMenu('toggle');
   };
 
   return (
-    <form className="places__sorting" action="#" method="get">
+    <div className="places__sorting">
       <span className="places__sorting-caption">Sort by</span>
       <span
         className="places__sorting-type"
         tabIndex={0}
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={handleSortMenuClick}
       >
         {SORT_TYPES[currentSort]}
         <svg className="places__sorting-arrow" width="7" height="4">
@@ -41,13 +44,16 @@ function SortingOptions(): JSX.Element {
               'places__option--active': type === currentSort,
             })}
             tabIndex={0}
-            onClick={() => handleSortClick(type)}
+            onClick={function handleSortOptionClick() {
+              dispatch(changeSortType(type));
+              dispatchMenu('close');
+            }}
           >
             {SORT_TYPES[type]}
           </li>
         ))}
       </ul>
-    </form>
+    </div>
   );
 }
 

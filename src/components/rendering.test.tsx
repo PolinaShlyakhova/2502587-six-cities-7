@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { AppRoute, AuthorizationStatus, CITIES } from '../const';
+import { AppRoute, CITIES } from '../const';
 import type { RootState } from '../store';
 import { newerReview, offer, otherOffer, review, user } from '../test-utils/fixtures';
 import { makeTestStore } from '../test-utils/test-store';
@@ -14,9 +14,9 @@ import CitiesList from './cities-list/cities-list';
 import EmptyPlaces from './empty-places/empty-places';
 import FavoritesEmptyPage from './favorites-empty-page/favorites-empty-page';
 import Header from './header/header';
+import LoadError from './load-error/load-error';
 import LoginPage from './login-page/login-page';
 import NotFoundPage from './not-found-page/not-found-page';
-import OfferNotLoggedPage from './offer-not-logged-page/offer-not-logged-page';
 import OffersList from './offers-list/offers-list';
 import PlaceCard from './place-card/place-card';
 import ReviewForm from './review-form/review-form';
@@ -71,6 +71,7 @@ describe('Страница пустого избранного', () => {
     const logoLinks = screen.getAllByRole('link', { name: '6 cities logo' });
     expect(logoLinks).toHaveLength(2);
     logoLinks.forEach((link) => expect(link).toHaveAttribute('href', AppRoute.Main));
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', AppRoute.Login);
   });
 });
 
@@ -82,10 +83,10 @@ describe('Шапка сайта', () => {
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', AppRoute.Login);
   });
 
-  it('Показывает данные пользователя, число избранных предложений и ссылку для выхода', () => {
+  it('Показывает данные пользователя, число избранных предложений и кнопку выхода', () => {
     const state = makeTestStore().getState();
     renderWithProviders(<Header />, {
-      user: { ...state.user, authorizationStatus: AuthorizationStatus.Auth, user },
+      user: { ...state.user, user },
       offers: { ...state.offers, favoriteOffers: [{ ...offer, isFavorite: true }] },
     });
 
@@ -93,14 +94,14 @@ describe('Шапка сайта', () => {
     expect(profile).toHaveAttribute('href', AppRoute.Favorites);
     expect(within(profile).getByText('1')).toBeInTheDocument();
     expect(within(profile).getByRole('img', { name: 'User avatar' })).toHaveAttribute('src', user.avatarUrl);
-    expect(screen.getByRole('link', { name: 'Sign out' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Log Out' })).toBeInTheDocument();
   });
 });
 
 describe('Страница входа', () => {
   it('Показывает форму входа и ошибку авторизации из хранилища', () => {
     const state = makeTestStore().getState();
-    renderWithProviders(<LoginPage />, { user: { ...state.user, authError: 'Неверный логин или пароль' } });
+    renderWithProviders(<LoginPage />, {user: { ...state.user, user: null, authorizationError: 'Неверный логин или пароль' },});
 
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     expect(screen.getByPlaceholderText('Email')).toHaveAttribute('type', 'email');
@@ -114,18 +115,9 @@ describe('Страница ошибки 404', () => {
   it('Показывает заголовок ошибки 404 и ссылку на главную', () => {
     renderWithProviders(<NotFoundPage />);
 
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '404 Not Found' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Вернуться на главную' })).toHaveAttribute('href', AppRoute.Main);
-  });
-});
-
-describe('Страница предложения для гостя', () => {
-  it('Показывает заголовок предложения, галерею и ссылку для входа', () => {
-    renderWithProviders(<OfferNotLoggedPage />);
-
-    expect(screen.getByRole('heading', { name: 'Beautiful & luxurious studio at great location' })).toBeInTheDocument();
-    expect(screen.getAllByRole('img', { name: 'Photo studio' })).toHaveLength(6);
-    expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument();
   });
 });
 
@@ -172,16 +164,23 @@ describe('Карточка предложения', () => {
     expect(screen.getByRole('button', { name: 'In bookmarks' })).toBeInTheDocument();
     expect(screen.queryByText('Premium')).not.toBeInTheDocument();
   });
+
+  it.each([[3.1, '60%'], [4.5, '100%']])('Округляет рейтинг %s до целого числа звёзд', (rating, width) => {
+    const { container } = renderWithProviders(<PlaceCard offer={{ ...offer, rating }} />);
+
+    expect(container.querySelector('.place-card__stars > span')).toHaveStyle({ width });
+  });
 });
 
 describe('Отзыв', () => {
   it('Показывает автора, аватар, текст и отформатированную дату отзыва', () => {
-    render(<ul><Review review={review} /></ul>);
+    const { container } = render(<ul><Review review={review} /></ul>);
 
     expect(screen.getByText(review.user.name)).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Reviews avatar' })).toHaveAttribute('src', review.user.avatarUrl);
     expect(screen.getByText(review.comment)).toBeInTheDocument();
     expect(screen.getByText('March 2024')).toHaveAttribute('datetime', review.date);
+    expect(container.querySelector('.reviews__stars > span')).toHaveStyle({ width: '80%' });
   });
 });
 
@@ -194,6 +193,25 @@ describe('Список отзывов', () => {
     expect(screen.getByText(newerReview.comment)).toBeInTheDocument();
     expect(screen.getByText(review.comment)).toBeInTheDocument();
   });
+
+  it('Показывает десять самых новых отзывов и сохраняет общий счётчик при обновлении списка', () => {
+    const reviews = Array.from({ length: 12 }, (_, index) => ({
+      ...review,
+      id: `review-${index}`,
+      date: new Date(Date.UTC(2024, 2, index + 1, 12)).toISOString(),
+      comment: `Отзыв ${index + 1}`,
+    }));
+    const { rerender } = render(<ReviewsList reviews={reviews} />);
+    const readComments = () => screen.getAllByRole('listitem').map((item) => item.querySelector('.reviews__text')?.textContent);
+
+    expect(screen.getByRole('heading', { name: 'Reviews · 12' })).toBeInTheDocument();
+    expect(readComments()).toEqual(reviews.slice(2).reverse().map(({ comment }) => comment));
+
+    rerender(<ReviewsList reviews={[...reviews, newerReview]} />);
+
+    expect(screen.getByRole('heading', { name: 'Reviews · 13' })).toBeInTheDocument();
+    expect(readComments()).toEqual([newerReview.comment, ...reviews.slice(3).reverse().map(({ comment }) => comment)]);
+  });
 });
 
 describe('Форма отзыва', () => {
@@ -205,11 +223,15 @@ describe('Форма отзыва', () => {
     expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
   });
 
-  it('Показывает ошибку отправки и сохраняет введённый отзыв для повторной попытки', async () => {
+  it('Блокирует форму при отправке и восстанавливает черновик после ошибки', async () => {
     const visitor = userEvent.setup();
     const api = axios.create();
     const apiMock = new MockAdapter(api, { onNoMatch: 'throwException' });
-    apiMock.onPost(`/comments/${offer.id}`).reply(500);
+    let respondWithError!: (response: [number]) => void;
+    const response = new Promise<[number]>((resolve) => {
+      respondWithError = resolve;
+    });
+    apiMock.onPost(`/comments/${offer.id}`).replyOnce(() => response);
     renderWithProviders(<ReviewForm offerId={offer.id} />, undefined, api);
     const textbox = screen.getByRole('textbox', { name: 'Your review' });
     const rating = screen.getAllByRole('radio')[0];
@@ -221,20 +243,43 @@ describe('Форма отзыва', () => {
     await visitor.paste(comment);
     await visitor.click(submit);
 
-    expect(await screen.findByText('Не удалось отправить отзыв')).toBeInTheDocument();
+    expect(textbox).toBeDisabled();
+    screen.getAllByRole('radio').forEach((option) => expect(option).toBeDisabled());
+    expect(submit).toBeDisabled();
+    await visitor.click(submit);
     expect(apiMock.history.post).toHaveLength(1);
+
+    respondWithError([500]);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось отправить отзыв');
+    expect(textbox).toBeEnabled();
+    expect(rating).toBeEnabled();
     expect(textbox).toHaveValue(comment);
     expect(rating).toBeChecked();
     expect(submit).toBeEnabled();
+
+    apiMock.onPost(`/comments/${offer.id}`, { comment, rating: 5 }).reply(201, review);
+    await visitor.click(submit);
+
+    await waitFor(() => {
+      expect(textbox).toHaveValue('');
+      expect(rating).not.toBeChecked();
+    });
+    expect(textbox).toBeEnabled();
+    expect(rating).toBeEnabled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(apiMock.history.post).toHaveLength(2);
   });
 
-  it('Проверяет длину текста и оценку, отправляет отзыв и очищает форму', async () => {
+  it('Проверяет длину текста и оценку и позволяет отправлять отзывы подряд', async () => {
     const visitor = userEvent.setup();
     const api = axios.create();
     const apiMock = new MockAdapter(api, { onNoMatch: 'throwException' });
     const url = `/comments/${offer.id}`;
-    const comment = 'A quiet apartment within walking distance of the city centre.';
+    const comment = 'a'.repeat(50);
+    const secondComment = 'b'.repeat(300);
     apiMock.onPost(url, { comment, rating: 5 }).reply(200, { ...review, comment, rating: 5 });
+    apiMock.onPost(url, { comment: secondComment, rating: 1 }).reply(200, { ...newerReview, comment: secondComment, rating: 1 });
     renderWithProviders(<ReviewForm offerId={offer.id} />, undefined, api);
     const textbox = screen.getByRole('textbox', { name: 'Your review' });
     const radio = screen.getAllByRole('radio')[0];
@@ -245,7 +290,7 @@ describe('Форма отзыва', () => {
     expect(submit).toBeDisabled();
 
     await visitor.clear(textbox);
-    await visitor.type(textbox, 'Short review');
+    await visitor.paste('a'.repeat(49));
     await visitor.click(radio);
 
     expect(radio).toBeChecked();
@@ -266,7 +311,20 @@ describe('Форма отзыва', () => {
       expect(textbox).toHaveValue('');
       expect(radio).not.toBeChecked();
     });
-    expect(apiMock.history.post.map((request) => request.url)).toEqual([url]);
+    expect(submit).toBeDisabled();
+
+    const oneStar = screen.getAllByRole('radio')[4];
+    await visitor.click(oneStar);
+    await visitor.click(textbox);
+    await visitor.paste(secondComment);
+    expect(submit).toBeEnabled();
+    await visitor.click(submit);
+
+    await waitFor(() => {
+      expect(textbox).toHaveValue('');
+      expect(oneStar).not.toBeChecked();
+    });
+    expect(apiMock.history.post.map((request) => request.url)).toEqual([url, url]);
     expect(submit).toBeDisabled();
   });
 });
@@ -288,8 +346,13 @@ describe('Варианты сортировки', () => {
     const visitor = userEvent.setup();
     renderWithProviders(<SortingOptions />);
     const options = screen.getByRole('list');
+    const menu = screen.getByText('Popular', { selector: '.places__sorting-type' });
     expect(options).not.toHaveClass('places__options--opened');
-    await visitor.click(screen.getByText('Popular', { selector: '.places__sorting-type' }));
+    await visitor.click(menu);
+    expect(options).toHaveClass('places__options--opened');
+    await visitor.click(menu);
+    expect(options).not.toHaveClass('places__options--opened');
+    await visitor.click(menu);
     expect(options).toHaveClass('places__options--opened');
 
     const option = within(options).getByText('Price: high to low');
@@ -305,5 +368,19 @@ describe('Индикатор загрузки', () => {
     const { container } = render(<Spinner />);
 
     expect(container.querySelector('.spinner .spinner__circle')).toBeInTheDocument();
+  });
+});
+
+describe('Ошибка загрузки', () => {
+  it('Показывает сообщение и повторяет загрузку по нажатию кнопки', async () => {
+    const visitor = userEvent.setup();
+    const onRetry = vi.fn();
+    const message = 'Не удалось загрузить предложения.';
+    render(<LoadError message={message} onRetry={onRetry} />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent(message);
+    await visitor.click(screen.getByRole('button', { name: 'Повторить' }));
+
+    expect(onRetry).toHaveBeenCalledTimes(1);
   });
 });

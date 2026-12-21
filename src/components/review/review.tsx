@@ -1,12 +1,13 @@
 import type { ReviewData } from '../../types';
+import { RATING_PERCENT_PER_POINT } from '../../const';
 
 type ReviewProps = {
   review: ReviewData;
 };
 
 function Review({ review: { user, comment, date, rating } }: ReviewProps): JSX.Element {
-  const dateObj = new Date(date);
-  const formattedDate = dateObj.toLocaleString('en-US', {
+  const reviewDate = new Date(date);
+  const formattedDate = reviewDate.toLocaleString('en-US', {
     month: 'long',
     year: 'numeric',
   });
@@ -28,7 +29,7 @@ function Review({ review: { user, comment, date, rating } }: ReviewProps): JSX.E
       <div className="reviews__info">
         <div className="reviews__rating rating">
           <div className="reviews__stars rating__stars">
-            <span style={{ width: `${rating * 20}%` }}></span>
+            <span style={{ width: `${rating * RATING_PERCENT_PER_POINT}%` }}></span>
             <span className="visually-hidden">Rating</span>
           </div>
         </div>

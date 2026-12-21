@@ -20,7 +20,7 @@ export type Offer = {
   location: Location;
   isFavorite: boolean;
   isPremium: boolean;
-  rating: Rating;
+  rating: number;
   previewImage: string;
 };
 
@@ -54,8 +54,6 @@ export type ReviewData = {
 };
 
 export type SortType = 'popular' | 'price-low' | 'price-high' | 'rating';
-
-export type AuthStatus = 'UNKNOWN' | 'AUTH' | 'NO_AUTH';
 
 export type UserData = {
   email: string;

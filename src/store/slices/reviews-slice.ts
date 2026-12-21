@@ -1,40 +1,43 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import type { AxiosInstance } from 'axios';
+import type { ApiRequestConfig, ApiRequestErrorConfig } from '../../api';
+import { ApiRoute } from '../../const';
 import type { ReviewData } from '../../types';
 
-type ExtraArgument = { api: AxiosInstance };
+type ReviewSubmission = { offerId: string; comment: string; rating: number };
 
-export type ReviewsState = {
+type ReviewsState = {
   reviews: ReviewData[];
-  isReviewsLoading: boolean;
+  fetchRequestId: string | null;
   reviewError: string | null;
+  postRequestId: string | null;
 };
 
-const initialState: ReviewsState = {
+const INITIAL_STATE: ReviewsState = {
   reviews: [],
-  isReviewsLoading: false,
+  fetchRequestId: null,
   reviewError: null,
+  postRequestId: null,
 };
 
-export const fetchReviews = createAsyncThunk<ReviewData[], string, { extra: ExtraArgument }>(
-  'reviews/fetch',
-  async (id, { extra }) => {
+export const fetchReviews = createAsyncThunk<ReviewData[], string, ApiRequestConfig>(
+  'reviews/fetchReviews',
+  async (offerId, { extra, signal }) => {
     const { api } = extra;
-    const { data } = await api.get<ReviewData[]>(`/comments/${id}`);
-    return data.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    const { data: reviews } = await api.get<ReviewData[]>(`${ApiRoute.Comments}/${offerId}`, { signal });
+    return reviews;
   }
 );
 
 export const postReview = createAsyncThunk<
   ReviewData,
-  { offerId: string; comment: string; rating: number },
-  { extra: ExtraArgument; rejectValue: string }
+  ReviewSubmission,
+  ApiRequestErrorConfig
 >(
-  'reviews/post',
+  'reviews/postReview',
   async ({ offerId, comment, rating }, { extra, rejectWithValue }) => {
     try {
       const { api } = extra;
-      const { data } = await api.post<ReviewData>(`/comments/${offerId}`, { comment, rating });
+      const { data } = await api.post<ReviewData>(`${ApiRoute.Comments}/${offerId}`, { comment, rating });
       return data;
     } catch {
       return rejectWithValue('Не удалось отправить отзыв');
@@ -44,30 +47,44 @@ export const postReview = createAsyncThunk<
 
 const reviewsSlice = createSlice({
   name: 'reviews',
-  initialState,
+  initialState: INITIAL_STATE,
   reducers: {},
   extraReducers: (builder) => {
     builder
-      .addCase(fetchReviews.pending, (state) => {
-        state.isReviewsLoading = true;
+      .addCase(fetchReviews.pending, (state, action) => {
+        state.reviews = [];
+        state.fetchRequestId = action.meta.requestId;
+        state.reviewError = null;
+        state.postRequestId = null;
       })
       .addCase(fetchReviews.fulfilled, (state, action) => {
-        state.isReviewsLoading = false;
+        if (state.fetchRequestId !== action.meta.requestId) {
+          return;
+        }
+        state.fetchRequestId = null;
         state.reviews = action.payload;
       })
-      .addCase(fetchReviews.rejected, (state) => {
-        state.isReviewsLoading = false;
+      .addCase(fetchReviews.rejected, (state, action) => {
+        if (state.fetchRequestId === action.meta.requestId) {
+          state.fetchRequestId = null;
+        }
       })
-      .addCase(postReview.pending, (state) => {
-        state.isReviewsLoading = true;
+      .addCase(postReview.pending, (state, action) => {
         state.reviewError = null;
+        state.postRequestId = action.meta.requestId;
       })
       .addCase(postReview.fulfilled, (state, action) => {
-        state.isReviewsLoading = false;
+        if (state.postRequestId !== action.meta.requestId) {
+          return;
+        }
+        state.postRequestId = null;
         state.reviews.unshift(action.payload);
       })
       .addCase(postReview.rejected, (state, action) => {
-        state.isReviewsLoading = false;
+        if (state.postRequestId !== action.meta.requestId) {
+          return;
+        }
+        state.postRequestId = null;
         state.reviewError = action.payload || 'Ошибка отправки отзыва';
       });
   },

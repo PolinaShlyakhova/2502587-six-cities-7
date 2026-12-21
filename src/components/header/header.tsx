@@ -1,31 +1,40 @@
 import { memo, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
-import { logout } from '../../store/slices/user-slice';
+import { endSession } from '../../store/slices/user-slice';
+import { selectAuthorizationStatus, selectLogoutError, selectUser } from '../../store/user-selectors';
+import { selectFavoriteCount } from '../../store/slices/offers-slice';
 import { AppRoute, AuthorizationStatus } from '../../const';
 
 function Header(): JSX.Element {
   const dispatch = useAppDispatch();
-  const { authorizationStatus, user } = useAppSelector((state) => state.user);
-  const favoriteCount = useAppSelector((state) => state.offers.favoriteOffers.length);
+  const navigate = useNavigate();
+  const authorizationStatus = useAppSelector(selectAuthorizationStatus);
+  const user = useAppSelector(selectUser);
+  const favoriteCount = useAppSelector(selectFavoriteCount);
+  const logoutError = useAppSelector(selectLogoutError);
 
   const handleLogoutClick = useCallback(() => {
-    localStorage.removeItem('six-cities-token');
-    dispatch(logout());
-  }, [dispatch]);
+    dispatch(endSession());
+    navigate(AppRoute.Main, { replace: true });
+  }, [dispatch, navigate]);
 
   return (
     <header className="header">
       <div className="container">
         <div className="header__wrapper">
           <div className="header__left">
-            <Link className="header__logo-link" to={AppRoute.Main}>
+            <NavLink
+              className={({ isActive }) => isActive ? 'header__logo-link header__logo-link--active' : 'header__logo-link'}
+              to={AppRoute.Main}
+              end
+            >
               <img className="header__logo" src="/img/logo.svg" alt="6 cities logo" width="81" height="41"/>
-            </Link>
+            </NavLink>
           </div>
           <nav className="header__nav">
             <ul className="header__nav-list">
-              {authorizationStatus === AuthorizationStatus.Auth ? (
+              {authorizationStatus === AuthorizationStatus.Authorized ? (
                 <>
                   <li className="header__nav-item user">
                     <Link className="header__nav-link header__nav-link--profile" to={AppRoute.Favorites}>
@@ -39,9 +48,9 @@ function Header(): JSX.Element {
                     </Link>
                   </li>
                   <li className="header__nav-item">
-                    <Link className="header__nav-link" to={AppRoute.Main} onClick={handleLogoutClick}>
-                      <span className="header__signout">Sign out</span>
-                    </Link>
+                    <button className="button header__nav-link" type="button" onClick={handleLogoutClick}>
+                      <span className="header__signout">Log Out</span>
+                    </button>
                   </li>
                 </>
               ) : (
@@ -55,6 +64,7 @@ function Header(): JSX.Element {
             </ul>
           </nav>
         </div>
+        {logoutError && <p role="alert">{logoutError}</p>}
       </div>
     </header>
   );

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { CITIES } from '../../const';
 import { fullOffer, offer, otherOffer } from '../../test-utils/fixtures';
+import { makeTestStore } from '../../test-utils/test-store';
+import { logout } from './user-slice';
 import reducer, {
-  changeCity, changeSortType, fillOffers, resetOfferState, fetchOffers,
+  changeCity, changeSortType, fetchOffers,
   fetchOfferDetails, fetchNearbyOffers, fetchFavorites, toggleFavorite,
+  selectCurrentOfferId, selectFavoriteOffersByCity, selectIsOfferNotFound, selectLimitedNearbyOffers, selectSortedOffers,
 } from './offers-slice';
 
 const unknownAction = { type: 'unknown' };
@@ -22,10 +25,10 @@ describe('Редьюсер предложений', () => {
       offerDetails: null,
       nearbyOffers: [],
       isOfferLoading: false,
-      isOfferNotFound: false,
-      currentOfferId: null,
+      offerDetailsFailure: null,
       favoriteOffers: [],
-      isFavoritesLoading: false,
+      favoritesRequest: null,
+      favoritesError: null,
     });
   });
 
@@ -34,15 +37,15 @@ describe('Редьюсер предложений', () => {
     expect(reducer(initialState, changeSortType('price-high'))).toEqual({ ...initialState, sortType: 'price-high' });
   });
 
-  it('Заменяет список предложений', () => {
-    expect(reducer({ ...initialState, offers: [otherOffer] }, fillOffers([offer])).offers).toEqual([offer]);
-  });
-
-  it('Очищает данные предыдущего предложения при сбросе состояния или начале запроса', () => {
-    const state = { ...initialState, isOfferNotFound: true, offerDetails: fullOffer };
+  it('Очищает данные предыдущего предложения при начале запроса', () => {
+    const state = {
+      ...initialState,
+      offerDetailsFailure: { offerId: 'missing-offer', reason: 'NOT_FOUND' as const },
+      offerDetails: fullOffer,
+      nearbyOffers: [otherOffer],
+    };
     const expected = { ...initialState, isOfferLoading: true };
 
-    expect(reducer(state, resetOfferState())).toEqual(expected);
     expect(reducer(state, fetchOfferDetails.pending(requestId, offer.id))).toEqual(expected);
   });
 
@@ -73,17 +76,14 @@ describe('Редьюсер предложений', () => {
   it('Сохраняет запрошенное предложение и его идентификатор', () => {
     const state = { ...initialState, isOfferLoading: true };
     expect(reducer(state, fetchOfferDetails.fulfilled(fullOffer, requestId, offer.id))).toEqual({
-      ...initialState, offerDetails: fullOffer, currentOfferId: offer.id,
+      ...initialState, offerDetails: fullOffer,
     });
   });
 
-  it.each([
-    ['NOT_FOUND', true],
-    ['ERROR', false],
-  ])('Обрабатывает ошибку загрузки предложения с причиной %s', (reason, isOfferNotFound) => {
+  it.each(['NOT_FOUND', 'ERROR'] as const)('Обрабатывает ошибку загрузки предложения с причиной %s', (reason) => {
     const state = { ...initialState, isOfferLoading: true };
     expect(reducer(state, fetchOfferDetails.rejected(error, requestId, offer.id, reason))).toEqual({
-      ...initialState, currentOfferId: offer.id, isOfferNotFound,
+      ...initialState, offerDetailsFailure: { offerId: offer.id, reason },
     });
   });
 
@@ -97,11 +97,34 @@ describe('Редьюсер предложений', () => {
     const pending = reducer(state, fetchFavorites.pending(requestId, undefined));
     const favoriteOffer = { ...offer, isFavorite: true };
 
-    expect(pending).toEqual({ ...state, isFavoritesLoading: true });
+    expect(pending).toEqual({ ...state, favoritesRequest: { id: requestId, changes: [] } });
     expect(reducer(pending, fetchFavorites.fulfilled([favoriteOffer], requestId, undefined))).toEqual({
       ...initialState, favoriteOffers: [favoriteOffer],
     });
-    expect(reducer(pending, fetchFavorites.rejected(error, requestId, undefined))).toEqual(state);
+    const failed = reducer(pending, fetchFavorites.rejected(error, requestId, undefined));
+    expect(failed).toEqual({ ...state, favoritesError: 'Не удалось загрузить избранное.' });
+    expect(reducer(failed, fetchFavorites.pending(requestId, undefined))).toEqual(pending);
+  });
+
+  it('Учитывает изменения закладок, подтверждённые во время загрузки избранного', () => {
+    const savedOffer = { ...offer, isFavorite: true };
+    const newFavorite = { ...otherOffer, isFavorite: true };
+    const pending = reducer({ ...initialState, favoriteOffers: [savedOffer] }, fetchFavorites.pending(requestId, undefined));
+    const afterRemoval = reducer(pending, toggleFavorite.fulfilled(offer, 'remove', { offerId: offer.id, isFavorite: true }));
+    const afterAddition = reducer(afterRemoval, toggleFavorite.fulfilled(newFavorite, 'add', { offerId: otherOffer.id, isFavorite: false }));
+    expect(afterAddition.favoriteOffers).toEqual([newFavorite]);
+
+    const loaded = reducer(afterAddition, fetchFavorites.fulfilled([savedOffer], requestId, undefined));
+    expect(loaded.favoriteOffers).toEqual([newFavorite]);
+  });
+
+  it('Сбрасывает избранное при выходе и игнорирует запоздавший ответ', () => {
+    const favorite = { ...offer, isFavorite: true };
+    const pending = reducer({ ...initialState, favoriteOffers: [favorite] }, fetchFavorites.pending(requestId, undefined));
+    const loggedOut = reducer(pending, logout());
+
+    expect(loggedOut).toEqual(initialState);
+    expect(reducer(loggedOut, fetchFavorites.fulfilled([favorite], requestId, undefined))).toEqual(initialState);
   });
 
   it('Обновляет статус предложения во всех списках и добавляет его в избранное один раз', () => {
@@ -112,7 +135,7 @@ describe('Редьюсер предложений', () => {
       offerDetails: fullOffer,
     };
     const favorite = { ...offer, isFavorite: true };
-    const action = toggleFavorite.fulfilled(favorite, requestId, { offerId: offer.id, status: 1 });
+    const action = toggleFavorite.fulfilled(favorite, requestId, { offerId: offer.id, isFavorite: false });
     const updated = reducer(state, action);
 
     expect(updated).toEqual({
@@ -135,7 +158,7 @@ describe('Редьюсер предложений', () => {
       offerDetails: { ...fullOffer, isFavorite: true },
       favoriteOffers: [favorite, otherFavorite],
     };
-    const action = toggleFavorite.fulfilled(offer, requestId, { offerId: offer.id, status: 0 });
+    const action = toggleFavorite.fulfilled(offer, requestId, { offerId: offer.id, isFavorite: true });
 
     expect(reducer(state, action)).toEqual({
       ...state,
@@ -144,5 +167,76 @@ describe('Редьюсер предложений', () => {
       offerDetails: fullOffer,
       favoriteOffers: [otherFavorite],
     });
+  });
+});
+
+describe('Селекторы предложений', () => {
+  const cologneOffer = { ...offer, id: 'cologne-room', city: CITIES[1] };
+
+  it('Определяет идентификатор предложения по результату загрузки', () => {
+    const store = makeTestStore();
+    const missingOfferId = 'missing-offer';
+
+    expect(selectCurrentOfferId(store.getState())).toBeNull();
+    store.dispatch(fetchOfferDetails.rejected(error, requestId, missingOfferId, 'NOT_FOUND'));
+    expect(selectCurrentOfferId(store.getState())).toBe(missingOfferId);
+    expect(selectIsOfferNotFound(store.getState())).toBe(true);
+
+    store.dispatch(fetchOfferDetails.pending(requestId, offer.id));
+    expect(selectCurrentOfferId(store.getState())).toBeNull();
+    store.dispatch(fetchOfferDetails.fulfilled(fullOffer, requestId, offer.id));
+    expect(selectCurrentOfferId(store.getState())).toBe(fullOffer.id);
+    expect(selectIsOfferNotFound(store.getState())).toBe(false);
+  });
+
+  it('Фильтрует предложения по городу, сортирует их и переиспользует результат при посторонних обновлениях', () => {
+    const cheaperOffer = { ...otherOffer, price: offer.price - 10, rating: offer.rating + 0.1 };
+    const offers = [offer, cologneOffer, cheaperOffer];
+    const store = makeTestStore({ offers: { ...initialState, offers } });
+    const sorted = selectSortedOffers(store.getState());
+    expect(sorted).toEqual([offer, cheaperOffer]);
+
+    store.dispatch(fetchFavorites.pending(requestId, undefined));
+    expect(selectSortedOffers(store.getState())).toBe(sorted);
+
+    store.dispatch(changeSortType('price-low'));
+    expect(selectSortedOffers(store.getState())).toEqual([cheaperOffer, offer]);
+    store.dispatch(changeSortType('price-high'));
+    expect(selectSortedOffers(store.getState())).toEqual([offer, cheaperOffer]);
+    store.dispatch(changeSortType('rating'));
+    expect(selectSortedOffers(store.getState())).toEqual([cheaperOffer, offer]);
+    store.dispatch(changeSortType('popular'));
+    expect(selectSortedOffers(store.getState())).toEqual([offer, cheaperOffer]);
+    expect(store.getState().offers.offers).toEqual([offer, cologneOffer, cheaperOffer]);
+
+    store.dispatch(changeCity(CITIES[1]));
+    expect(selectSortedOffers(store.getState())).toEqual([cologneOffer]);
+  });
+
+  it('Группирует избранное по городам и пересчитывает группы после удаления', () => {
+    const favoriteOffers = [offer, cologneOffer, otherOffer].map((item) => ({ ...item, isFavorite: true }));
+    const store = makeTestStore({ offers: { ...initialState, favoriteOffers } });
+    const groups = selectFavoriteOffersByCity(store.getState());
+    expect(groups).toEqual({ Paris: [favoriteOffers[0], favoriteOffers[2]], Cologne: [favoriteOffers[1]] });
+
+    store.dispatch(changeSortType('rating'));
+    expect(selectFavoriteOffersByCity(store.getState())).toBe(groups);
+
+    store.dispatch(toggleFavorite.fulfilled(cologneOffer, requestId, { offerId: cologneOffer.id, isFavorite: true }));
+    expect(selectFavoriteOffersByCity(store.getState())).toEqual({ Paris: groups.Paris });
+  });
+
+  it('Возвращает первые три предложения поблизости и сохраняет ссылку при смене сортировки', () => {
+    const fourthOffer = { ...otherOffer, id: 'fourth-offer' };
+    const nearbyOffers = [offer, otherOffer, cologneOffer, fourthOffer];
+    const store = makeTestStore({ offers: { ...initialState, nearbyOffers } });
+    const limited = selectLimitedNearbyOffers(store.getState());
+    expect(limited).toEqual([offer, otherOffer, cologneOffer]);
+
+    store.dispatch(changeSortType('rating'));
+    expect(selectLimitedNearbyOffers(store.getState())).toBe(limited);
+
+    store.dispatch(fetchNearbyOffers.fulfilled([fourthOffer], requestId, offer.id));
+    expect(selectLimitedNearbyOffers(store.getState())).toEqual([fourthOffer]);
   });
 });

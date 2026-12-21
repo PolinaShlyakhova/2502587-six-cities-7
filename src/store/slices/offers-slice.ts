@@ -1,9 +1,27 @@
 import { createSlice, createAsyncThunk, createSelector, type PayloadAction } from '@reduxjs/toolkit';
-import type { AxiosInstance, AxiosError } from 'axios';
-import { CITIES } from '../../const';
+import type { AxiosError } from 'axios';
+import type { ApiRequestConfig, ApiRequestErrorConfig } from '../../api';
+import type { RootState } from '../store';
+import { ApiRoute, CITIES, CityName, HttpStatus, FavoriteStatus } from '../../const';
 import type { City, Offer, SortType, FullOffer } from '../../types';
+import { logout } from './user-slice';
 
-type ExtraArgument = { api: AxiosInstance };
+type FavoriteChange = { offerId: string; isFavorite: boolean };
+type FavoritesRequest = { id: string; changes: Offer[] };
+type FavoritesRequestConfig = ApiRequestErrorConfig & {
+  state: { offers: { favoritesRequest: FavoritesRequest | null } };
+};
+
+const OfferDetailsError = {
+  NotFound: 'NOT_FOUND',
+  RequestFailed: 'ERROR',
+} as const;
+
+type OfferDetailsError = typeof OfferDetailsError[keyof typeof OfferDetailsError];
+type OfferDetailsFailure = { offerId: string; reason: OfferDetailsError };
+
+const FAVORITES_LOAD_ERROR = 'Не удалось загрузить избранное.';
+const NEARBY_OFFERS_LIMIT = 3;
 
 export type OffersState = {
   city: City;
@@ -14,16 +32,16 @@ export type OffersState = {
   offerDetails: FullOffer | null;
   nearbyOffers: Offer[];
   isOfferLoading: boolean;
-  isOfferNotFound: boolean;
-  currentOfferId: string | null;
+  offerDetailsFailure: OfferDetailsFailure | null;
   favoriteOffers: Offer[];
-  isFavoritesLoading: boolean;
+  favoritesRequest: FavoritesRequest | null;
+  favoritesError: string | null;
 };
 
-const defaultCity = CITIES.find((city) => city.name === 'Paris') || CITIES[0];
+const DEFAULT_CITY = CITIES.find((city) => city.name === CityName.Paris) || CITIES[0];
 
-const initialState: OffersState = {
-  city: defaultCity,
+const INITIAL_STATE: OffersState = {
+  city: DEFAULT_CITY,
   offers: [],
   sortType: 'popular',
   isOffersLoading: false,
@@ -31,61 +49,62 @@ const initialState: OffersState = {
   offerDetails: null,
   nearbyOffers: [],
   isOfferLoading: false,
-  isOfferNotFound: false,
-  currentOfferId: null,
+  offerDetailsFailure: null,
   favoriteOffers: [],
-  isFavoritesLoading: false,
+  favoritesRequest: null,
+  favoritesError: null,
 };
 
-export const fetchOffers = createAsyncThunk<Offer[], undefined, { extra: ExtraArgument; rejectValue: string }>(
+export const fetchOffers = createAsyncThunk<Offer[], undefined, ApiRequestErrorConfig>(
   'offers/fetchOffers',
-  async (_, { extra, rejectWithValue }) => {
+  async (...[, { extra, rejectWithValue }]) => {
     try {
       const { api } = extra;
-      const { data } = await api.get<Offer[]>('/offers');
-      return data;
+      const { data: offers } = await api.get<Offer[]>(ApiRoute.Offers);
+      return offers;
     } catch {
       return rejectWithValue('Не удалось загрузить предложения. Проверьте соединение.');
     }
   }
 );
 
-export const fetchOfferDetails = createAsyncThunk<FullOffer, string, { extra: ExtraArgument; rejectValue: string }>(
-  'offer/fetchDetails',
-  async (id, { extra, rejectWithValue }) => {
+export const fetchOfferDetails = createAsyncThunk<FullOffer, string, ApiRequestErrorConfig<OfferDetailsError>>(
+  'offers/fetchOfferDetails',
+  async (offerId, { extra, rejectWithValue, signal }) => {
     try {
       const { api } = extra;
-      const { data } = await api.get<FullOffer>(`/offers/${id}`);
+      const { data } = await api.get<FullOffer>(`${ApiRoute.Offers}/${offerId}`, { signal });
       return data;
     } catch (error) {
       const axiosError = error as AxiosError;
-      if (axiosError.response?.status === 404) {
-        return rejectWithValue('NOT_FOUND');
+      if (axiosError.response?.status === HttpStatus.NotFound) {
+        return rejectWithValue(OfferDetailsError.NotFound);
       }
-      return rejectWithValue('ERROR');
+      return rejectWithValue(OfferDetailsError.RequestFailed);
     }
   }
 );
 
-export const fetchNearbyOffers = createAsyncThunk<Offer[], string, { extra: ExtraArgument }>(
-  'offer/fetchNearby',
-  async (id, { extra }) => {
+export const fetchNearbyOffers = createAsyncThunk<Offer[], string, ApiRequestConfig>(
+  'offers/fetchNearbyOffers',
+  async (offerId, { extra, signal }) => {
     const { api } = extra;
-    const { data } = await api.get<Offer[]>(`/offers/${id}/nearby`);
-    return data;
+    const { data: nearbyOffers } = await api.get<Offer[]>(`${ApiRoute.Offers}/${offerId}/${ApiRoute.Nearby}`, { signal });
+    return nearbyOffers;
   }
 );
 
 export const toggleFavorite = createAsyncThunk<
   Offer,
-  { offerId: string; status: number },
-  { extra: ExtraArgument; rejectValue: string }
+  FavoriteChange,
+  ApiRequestErrorConfig
 >(
   'offers/toggleFavorite',
-  async ({ offerId, status }, { extra, rejectWithValue }) => {
+  async ({ offerId, isFavorite }, { extra, rejectWithValue }) => {
     try {
       const { api } = extra;
-      const { data } = await api.post<Offer>(`/favorite/${offerId}/${status}`);
+      const status = isFavorite ? FavoriteStatus.Remove : FavoriteStatus.Add;
+      const { data } = await api.post<Offer>(`${ApiRoute.Favorites}/${offerId}/${status}`);
       return data;
     } catch {
       return rejectWithValue('Не удалось изменить статус избранного');
@@ -93,36 +112,39 @@ export const toggleFavorite = createAsyncThunk<
   }
 );
 
-export const fetchFavorites = createAsyncThunk<Offer[], undefined, { extra: ExtraArgument; rejectValue: string }>(
+export const fetchFavorites = createAsyncThunk<Offer[], undefined, FavoritesRequestConfig>(
   'offers/fetchFavorites',
-  async (_, { extra, rejectWithValue }) => {
+  async (...[, { extra, rejectWithValue }]) => {
     try {
       const { api } = extra;
-      const { data } = await api.get<Offer[]>('/favorite');
-      return data;
+      const { data: favoriteOffers } = await api.get<Offer[]>(ApiRoute.Favorites);
+      return favoriteOffers;
     } catch {
-      return rejectWithValue('Не удалось загрузить избранное.');
+      return rejectWithValue(FAVORITES_LOAD_ERROR);
     }
-  }
+  },
+  { condition: (...[, { getState }]) => getState().offers.favoritesRequest === null }
 );
+
+function updateFavoriteOffers(favorites: Offer[], updatedOffer: Offer): void {
+  const index = favorites.findIndex((offer) => offer.id === updatedOffer.id);
+  if (updatedOffer.isFavorite && index === -1) {
+    favorites.push(updatedOffer);
+  }
+  if (!updatedOffer.isFavorite && index !== -1) {
+    favorites.splice(index, 1);
+  }
+}
 
 const offersSlice = createSlice({
   name: 'offers',
-  initialState,
+  initialState: INITIAL_STATE,
   reducers: {
-    changeCity(state, action: PayloadAction<City>) {
+    changeCity: function cityReducer(state, action: PayloadAction<City>) {
       state.city = action.payload;
     },
-    changeSortType(state, action: PayloadAction<SortType>) {
+    changeSortType: function sortTypeReducer(state, action: PayloadAction<SortType>) {
       state.sortType = action.payload;
-    },
-    fillOffers(state, action: PayloadAction<Offer[]>) {
-      state.offers = action.payload;
-    },
-    resetOfferState(state) {
-      state.isOfferNotFound = false;
-      state.offerDetails = null;
-      state.isOfferLoading = true;
     },
   },
   extraReducers: (builder) => {
@@ -141,20 +163,25 @@ const offersSlice = createSlice({
       })
       .addCase(fetchOfferDetails.pending, (state) => {
         state.isOfferLoading = true;
-        state.isOfferNotFound = false;
+        state.offerDetailsFailure = null;
         state.offerDetails = null;
+        state.nearbyOffers = [];
       })
       .addCase(fetchOfferDetails.fulfilled, (state, action) => {
         state.isOfferLoading = false;
         state.offerDetails = action.payload;
-        state.currentOfferId = action.meta.arg;
+        state.offerDetailsFailure = null;
       })
       .addCase(fetchOfferDetails.rejected, (state, action) => {
-        state.isOfferLoading = false;
-        state.currentOfferId = action.meta.arg;
-        if (action.payload === 'NOT_FOUND') {
-          state.isOfferNotFound = true;
+        if (action.meta.aborted) {
+          return;
         }
+        state.isOfferLoading = false;
+        state.offerDetails = null;
+        state.offerDetailsFailure = {
+          offerId: action.meta.arg,
+          reason: action.payload ?? OfferDetailsError.RequestFailed,
+        };
       })
       .addCase(fetchNearbyOffers.fulfilled, (state, action) => {
         state.nearbyOffers = action.payload;
@@ -175,41 +202,88 @@ const offersSlice = createSlice({
           state.offerDetails.isFavorite = updatedOffer.isFavorite;
         }
 
-        if (updatedOffer.isFavorite) {
-          if (!state.favoriteOffers.some((o) => o.id === updatedOffer.id)) {
-            state.favoriteOffers.push(updatedOffer);
-          }
-        } else {
-          state.favoriteOffers = state.favoriteOffers.filter((o) => o.id !== updatedOffer.id);
-        }
+        updateFavoriteOffers(state.favoriteOffers, updatedOffer);
+        state.favoritesRequest?.changes.push(updatedOffer);
       })
-      .addCase(fetchFavorites.pending, (state) => {
-        state.isFavoritesLoading = true;
+      .addCase(fetchFavorites.pending, (state, action) => {
+        state.favoritesRequest = { id: action.meta.requestId, changes: [] };
+        state.favoritesError = null;
       })
       .addCase(fetchFavorites.fulfilled, (state, action) => {
-        state.isFavoritesLoading = false;
-        state.favoriteOffers = action.payload;
+        const request = state.favoritesRequest;
+        if (request?.id !== action.meta.requestId) {
+          return;
+        }
+
+        const favorites = [...action.payload];
+        request.changes.forEach((updatedOffer) => updateFavoriteOffers(favorites, updatedOffer));
+        state.favoriteOffers = favorites;
+        state.favoritesRequest = null;
       })
-      .addCase(fetchFavorites.rejected, (state) => {
-        state.isFavoritesLoading = false;
+      .addCase(fetchFavorites.rejected, (state, action) => {
+        if (state.favoritesRequest?.id !== action.meta.requestId) {
+          return;
+        }
+        state.favoritesRequest = null;
+        state.favoritesError = action.payload || FAVORITES_LOAD_ERROR;
+      })
+      .addCase(logout, (state) => {
+        state.favoriteOffers = [];
+        state.favoritesRequest = null;
+        state.favoritesError = null;
       });
   },
 });
 
+const selectOffers = (state: RootState) => state.offers.offers;
+const selectNearbyOffers = (state: RootState) => state.offers.nearbyOffers;
+const selectFavoriteOffers = (state: RootState) => state.offers.favoriteOffers;
+
+export const selectCity = (state: RootState) => state.offers.city;
+export const selectSortType = (state: RootState) => state.offers.sortType;
+export const selectIsOffersLoading = (state: RootState) => state.offers.isOffersLoading;
+export const selectOffersError = (state: RootState) => state.offers.offersError;
+export const selectOfferDetails = (state: RootState) => state.offers.offerDetails;
+export const selectIsOfferLoading = (state: RootState) => state.offers.isOfferLoading;
+export const selectIsOfferNotFound = (state: RootState) =>
+  state.offers.offerDetailsFailure?.reason === OfferDetailsError.NotFound;
+export const selectCurrentOfferId = (state: RootState) =>
+  selectOfferDetails(state)?.id ?? state.offers.offerDetailsFailure?.offerId ?? null;
+export const selectFavoriteCount = (state: RootState) => selectFavoriteOffers(state).length;
+export const selectIsFavoritesLoading = (state: RootState) => state.offers.favoritesRequest !== null;
+export const selectFavoritesError = (state: RootState) => state.offers.favoritesError;
+
 export const selectSortedOffers = createSelector(
-  [(state: { offers: OffersState }) => state.offers.offers, (state: { offers: OffersState }) => state.offers.city, (state: { offers: OffersState }) => state.offers.sortType],
+  [selectOffers, selectCity, selectSortType],
   (offers, city, sortType) => {
-    const filtered = offers.filter((offer) => offer.city.name === city.name);
-    return [...filtered].sort((a, b) => {
+    const cityOffers = offers.filter((offer) => offer.city.name === city.name);
+    return cityOffers.sort((firstOffer, secondOffer) => {
       switch (sortType) {
-        case 'price-low': return a.price - b.price;
-        case 'price-high': return b.price - a.price;
-        case 'rating': return b.rating - a.rating;
+        case 'price-low': return firstOffer.price - secondOffer.price;
+        case 'price-high': return secondOffer.price - firstOffer.price;
+        case 'rating': return secondOffer.rating - firstOffer.rating;
         default: return 0;
       }
     });
   }
 );
 
+export const selectLimitedNearbyOffers = createSelector(
+  [selectNearbyOffers],
+  (offers) => offers.slice(0, NEARBY_OFFERS_LIMIT)
+);
+
+export const selectFavoriteOffersByCity = createSelector(
+  [selectFavoriteOffers],
+  (offers) => offers.reduce<Record<string, Offer[]>>((cityGroups, offer) => {
+    const city = offer.city.name;
+    if (!cityGroups[city]) {
+      cityGroups[city] = [];
+    }
+    cityGroups[city].push(offer);
+    return cityGroups;
+  }, {})
+);
+
 export default offersSlice.reducer;
-export const { changeCity, changeSortType, fillOffers, resetOfferState } = offersSlice.actions;
+export const { changeCity, changeSortType } = offersSlice.actions;

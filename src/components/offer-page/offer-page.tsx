@@ -1,46 +1,58 @@
-import { useEffect, useState, useMemo, type MouseEvent } from 'react';
+import { useEffect, useReducer, type MouseEvent } from 'react';
 import { useParams, Navigate, useNavigate } from 'react-router-dom';
 import classNames from 'classnames';
-import type { RootState } from '../../store';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
-import { fetchOfferDetails, fetchNearbyOffers, resetOfferState, toggleFavorite } from '../../store/slices/offers-slice';
+import {fetchOfferDetails, fetchNearbyOffers, toggleFavorite, selectCurrentOfferId, selectIsOfferLoading, selectIsOfferNotFound, selectLimitedNearbyOffers, selectOfferDetails,} from '../../store/slices/offers-slice';
 import { fetchReviews } from '../../store/slices/reviews-slice';
-import { AppRoute, AuthorizationStatus } from '../../const';
+import { selectReviews } from '../../store/review-selectors';
+import { selectAuthorizationStatus } from '../../store/user-selectors';
+import { AppRoute, AuthorizationStatus, PlaceCardVariant, RATING_PERCENT_PER_POINT } from '../../const';
 import Header from '../header/header';
 import ReviewForm from '../review-form/review-form';
 import ReviewsList from '../reviews-list/reviews-list';
 import OffersList from '../offers-list/offers-list';
 import Map from '../map/map';
+import LoadError from '../load-error/load-error';
 import Spinner from '../spinner/spinner';
 
+type OfferRouteParams = { id: string };
+
+const OFFER_IMAGES_LIMIT = 6;
+
+function loadAttemptReducer(attempt: number): number {
+  return attempt + 1;
+}
+
 function OfferPage() : JSX.Element {
-  const { id } = useParams<{ id: string }>();
+  const { id: offerId } = useParams<OfferRouteParams>();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
 
-  const [activeOfferId, setActiveOfferId] = useState<string | null>(null);
+  const [loadAttempt, retryLoad] = useReducer(loadAttemptReducer, 0);
 
-  const {
-    offerDetails,
-    nearbyOffers,
-    isOfferLoading,
-    isOfferNotFound,
-    currentOfferId,
-  } = useAppSelector((state: RootState) => state.offers);
-
-  const { reviews } = useAppSelector((state) => state.reviews);
-  const { authorizationStatus } = useAppSelector((state) => state.user);
+  const offerDetails = useAppSelector(selectOfferDetails);
+  const nearbyOffers = useAppSelector(selectLimitedNearbyOffers);
+  const isOfferLoading = useAppSelector(selectIsOfferLoading);
+  const isOfferNotFound = useAppSelector(selectIsOfferNotFound);
+  const currentOfferId = useAppSelector(selectCurrentOfferId);
+  const reviews = useAppSelector(selectReviews);
+  const authorizationStatus = useAppSelector(selectAuthorizationStatus);
 
   useEffect(() => {
-    if (id) {
-      dispatch(resetOfferState());
-      dispatch(fetchOfferDetails(id));
-      dispatch(fetchNearbyOffers(id));
-      dispatch(fetchReviews(id));
+    if (!offerId) {
+      return;
     }
-  }, [id, dispatch]);
 
-  const slicedNearbyOffers = useMemo(() => nearbyOffers.slice(0, 3), [nearbyOffers]);
+    const detailsRequest = dispatch(fetchOfferDetails(offerId));
+    const nearbyRequest = dispatch(fetchNearbyOffers(offerId));
+    const reviewsRequest = dispatch(fetchReviews(offerId));
+
+    return () => {
+      detailsRequest.abort();
+      nearbyRequest.abort();
+      reviewsRequest.abort();
+    };
+  }, [offerId, dispatch, loadAttempt]);
 
   const handleFavoriteClick = (evt: MouseEvent<HTMLButtonElement>) => {
     evt.preventDefault();
@@ -48,25 +60,34 @@ function OfferPage() : JSX.Element {
       return;
     }
 
-    if (authorizationStatus !== AuthorizationStatus.Auth) {
+    if (authorizationStatus !== AuthorizationStatus.Authorized) {
       navigate(AppRoute.Login);
       return;
     }
 
-    const status = offerDetails.isFavorite ? 0 : 1;
-    dispatch(toggleFavorite({ offerId: offerDetails.id, status }));
+    dispatch(toggleFavorite({ offerId: offerDetails.id, isFavorite: offerDetails.isFavorite }));
   };
 
-  if (id !== currentOfferId || isOfferLoading) {
-    return <Spinner />;
-  }
-
-  if (isOfferNotFound) {
+  if (!offerId || (offerId === currentOfferId && isOfferNotFound)) {
     return <Navigate to={AppRoute.NotFound} replace />;
   }
 
-  if (!offerDetails) {
+  if (offerId !== currentOfferId || isOfferLoading) {
     return <Spinner />;
+  }
+
+  if (!offerDetails) {
+    return (
+      <div className="page">
+        <Header />
+        <main className="page__main container">
+          <LoadError
+            message="Не удалось загрузить предложение."
+            onRetry={retryLoad}
+          />
+        </main>
+      </div>
+    );
   }
 
   return (
@@ -76,7 +97,7 @@ function OfferPage() : JSX.Element {
         <section className="offer">
           <div className="offer__gallery-container container">
             <div className="offer__gallery">
-              {offerDetails.images.map((image: string) => (
+              {offerDetails.images.slice(0, OFFER_IMAGES_LIMIT).map((image) => (
                 <div className="offer__image-wrapper" key={image}>
                   <img className="offer__image" src={image} alt="Photo studio"/>
                 </div>
@@ -99,6 +120,7 @@ function OfferPage() : JSX.Element {
                     'offer__bookmark-button--active': offerDetails.isFavorite,
                   })}
                   type="button"
+                  disabled={authorizationStatus === AuthorizationStatus.Unknown}
                   onClick={handleFavoriteClick}
                 >
                   <svg className="offer__bookmark-icon" width="31" height="33">
@@ -109,20 +131,20 @@ function OfferPage() : JSX.Element {
               </div>
               <div className="offer__rating rating">
                 <div className="offer__stars rating__stars">
-                  <span style={{width: `${offerDetails.rating * 20}%`}}></span>
+                  <span style={{ width: `${Math.round(offerDetails.rating) * RATING_PERCENT_PER_POINT}%` }}></span>
                   <span className="visually-hidden">Rating</span>
                 </div>
                 <span className="offer__rating-value rating__value">{offerDetails.rating}</span>
               </div>
               <ul className="offer__features">
                 <li className="offer__feature offer__feature--entire">
-                  {offerDetails.type}
+                  {offerDetails.type.charAt(0).toUpperCase() + offerDetails.type.slice(1)}
                 </li>
                 <li className="offer__feature offer__feature--bedrooms">
-                  {offerDetails.bedrooms} Bedrooms
+                  {offerDetails.bedrooms} {offerDetails.bedrooms === 1 ? 'Bedroom' : 'Bedrooms'}
                 </li>
                 <li className="offer__feature offer__feature--adults">
-                  Max {offerDetails.maxAdults} adults
+                  Max {offerDetails.maxAdults} {offerDetails.maxAdults === 1 ? 'adult' : 'adults'}
                 </li>
               </ul>
               <div className="offer__price">
@@ -142,7 +164,10 @@ function OfferPage() : JSX.Element {
               <div className="offer__host">
                 <h2 className="offer__host-title">Meet the host</h2>
                 <div className="offer__host-user user">
-                  <div className="offer__avatar-wrapper offer__avatar-wrapper--pro user__avatar-wrapper">
+                  <div className={classNames('offer__avatar-wrapper user__avatar-wrapper', {
+                    'offer__avatar-wrapper--pro': offerDetails.host.isPro,
+                  })}
+                  >
                     <img className="offer__avatar user__avatar" src={offerDetails.host.avatarUrl} width="74" height="74"
                       alt="Host avatar"
                     />
@@ -162,15 +187,15 @@ function OfferPage() : JSX.Element {
               </div>
               <section className="offer__reviews reviews">
                 <ReviewsList reviews={reviews} />
-                {authorizationStatus === AuthorizationStatus.Auth && <ReviewForm offerId={offerDetails.id} />}
+                {authorizationStatus === AuthorizationStatus.Authorized && <ReviewForm offerId={offerDetails.id} />}
               </section>
             </div>
           </div>
           <section className="offer__map map">
             <Map
-              offers={slicedNearbyOffers}
+              offers={[...nearbyOffers, offerDetails]}
               city={offerDetails.city}
-              selectedOfferId={activeOfferId}
+              selectedOfferId={offerDetails.id}
             />
           </section>
         </section>
@@ -179,11 +204,9 @@ function OfferPage() : JSX.Element {
             <h2 className="near-places__title">Other places in the neighbourhood</h2>
 
             <OffersList
-              offers={slicedNearbyOffers}
-              variant="near-places"
+              offers={nearbyOffers}
+              variant={PlaceCardVariant.Nearby}
               className="near-places__list places__list"
-              activeOfferId={activeOfferId}
-              onCardHover={setActiveOfferId}
             />
 
           </section>

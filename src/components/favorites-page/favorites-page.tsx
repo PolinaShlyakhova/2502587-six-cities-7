@@ -1,35 +1,50 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import PlaceCard from '../place-card/place-card';
+import FavoritesEmptyPage from '../favorites-empty-page/favorites-empty-page';
 import Header from '../header/header';
+import LoadError from '../load-error/load-error';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
-import { fetchFavorites } from '../../store/slices/offers-slice';
+import {changeCity, fetchFavorites, selectFavoriteCount, selectFavoriteOffersByCity, selectFavoritesError, selectIsFavoritesLoading,} from '../../store/slices/offers-slice';
 import Spinner from '../spinner/spinner';
-import { AppRoute } from '../../const';
-import type { Offer } from '../../types';
+import { AppRoute, PlaceCardVariant } from '../../const';
 
 function FavoritesPage() : JSX.Element {
   const dispatch = useAppDispatch();
 
-  const { favoriteOffers, isFavoritesLoading } = useAppSelector((state) => state.offers);
+  const favoriteCount = useAppSelector(selectFavoriteCount);
+  const offersByCity = useAppSelector(selectFavoriteOffersByCity);
+  const isFavoritesLoading = useAppSelector(selectIsFavoritesLoading);
+  const favoritesError = useAppSelector(selectFavoritesError);
 
   useEffect(() => {
     dispatch(fetchFavorites());
   }, [dispatch]);
-  const offersByCity = useMemo(() => favoriteOffers.reduce<Record<string, Offer[]>>(
-    (acc, offer) => {
-      const city = offer.city.name;
-      if (!acc[city]) {
-        acc[city] = [];
-      }
-      acc[city].push(offer);
-      return acc;
-    },
-    {}
-  ), [favoriteOffers]);
 
-  if (isFavoritesLoading) {
-    return <Spinner />;
+  const handleRetryButtonClick = () => {
+    dispatch(fetchFavorites());
+  };
+
+  if (isFavoritesLoading || favoritesError) {
+    return (
+      <div className="page">
+        <Header />
+        <main className="page__main page__main--favorites container">
+          {favoritesError
+            ? (
+              <LoadError
+                message={favoritesError}
+                onRetry={handleRetryButtonClick}
+              />
+            )
+            : <Spinner />}
+        </main>
+      </div>
+    );
+  }
+
+  if (favoriteCount === 0) {
+    return <FavoritesEmptyPage />;
   }
 
   return (
@@ -44,14 +59,20 @@ function FavoritesPage() : JSX.Element {
                 <li className="favorites__locations-items" key={city}>
                   <div className="favorites__locations locations locations--current">
                     <div className="locations__item">
-                      <a className="locations__item-link" href="#">
+                      <Link
+                        className="locations__item-link"
+                        to={AppRoute.Main}
+                        onClick={function handleCityLinkClick() {
+                          dispatch(changeCity(cityOffers[0].city));
+                        }}
+                      >
                         <span>{city}</span>
-                      </a>
+                      </Link>
                     </div>
                   </div>
                   <div className="favorites__places">
                     {cityOffers.map((offer) => (
-                      <PlaceCard key={offer.id} offer={offer} variant="favorites"/>
+                      <PlaceCard key={offer.id} offer={offer} variant={PlaceCardVariant.Favorites}/>
                     ))}
                   </div>
                 </li>

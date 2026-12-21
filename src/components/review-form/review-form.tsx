@@ -1,48 +1,81 @@
-import { useState, type ChangeEvent, Fragment, type FormEvent } from 'react';
+import { useReducer, type ChangeEvent, Fragment, type FormEvent } from 'react';
+import { useMountedRef } from '../../hooks/use-mounted-ref';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { postReview } from '../../store/slices/reviews-slice';
+import { selectIsReviewPosting, selectIsReviewsLoading, selectReviewError } from '../../store/review-selectors';
 import type { Rating } from '../../types';
 import { RATING_OPTIONS } from '../../const';
+import './review-form.css';
+
+const ReviewLength = {
+  Minimum: 50,
+  Maximum: 300,
+} as const;
 
 type ReviewFormProps = {
   offerId: string;
 };
 
-function ReviewForm({ offerId }: ReviewFormProps): JSX.Element {
-  const dispatch = useAppDispatch();
-  const { isReviewsLoading: isPosting } = useAppSelector((state) => state.reviews);
-  const { reviewError } = useAppSelector((state) => state.reviews);
+type ReviewDraft = {
+  rating: Rating | 0;
+  review: string;
+};
 
-  const [rating, setRating] = useState<Rating | 0>(0);
-  const [review, setReview] = useState('');
+type ReviewDraftAction =
+  | { type: 'ratingChanged'; rating: Rating }
+  | { type: 'reviewChanged'; review: string }
+  | { type: 'submitted' };
+
+const INITIAL_DRAFT: ReviewDraft = { rating: 0, review: '' };
+
+function reviewDraftReducer(draft: ReviewDraft, action: ReviewDraftAction): ReviewDraft {
+  switch (action.type) {
+    case 'ratingChanged':
+      return { ...draft, rating: action.rating };
+    case 'reviewChanged':
+      return { ...draft, review: action.review };
+    case 'submitted':
+      return INITIAL_DRAFT;
+  }
+}
+
+function ReviewForm({ offerId }: ReviewFormProps): JSX.Element {
+  const mountedRef = useMountedRef();
+  const dispatch = useAppDispatch();
+  const isPosting = useAppSelector(selectIsReviewPosting);
+  const isReviewsLoading = useAppSelector(selectIsReviewsLoading);
+  const reviewError = useAppSelector(selectReviewError);
+
+  const [{ rating, review }, dispatchDraft] = useReducer(reviewDraftReducer, INITIAL_DRAFT);
 
   const handleRatingChange = (evt: ChangeEvent<HTMLInputElement>) => {
-    setRating(Number(evt.target.value) as Rating);
+    dispatchDraft({ type: 'ratingChanged', rating: Number(evt.target.value) as Rating });
   };
 
   const handleReviewChange = (evt: ChangeEvent<HTMLTextAreaElement>) => {
-    setReview(evt.target.value);
+    dispatchDraft({ type: 'reviewChanged', review: evt.target.value });
   };
 
-  const isValid = rating > 0 && review.trim().length >= 50 && review.trim().length <= 300;
+  const comment = review.trim();
+  const commentLength = comment.length;
+  const isValid = rating > 0 && commentLength >= ReviewLength.Minimum && commentLength <= ReviewLength.Maximum;
+  const isSubmitDisabled = !isValid || isReviewsLoading;
 
-  const handleSubmit = (evt: FormEvent<HTMLFormElement>) => {
+  const handleReviewFormSubmit = (evt: FormEvent<HTMLFormElement>) => {
     evt.preventDefault();
 
-    if (isValid) {
-      dispatch(postReview({ offerId, comment: review.trim(), rating }))
-        .unwrap()
-        .then(() => {
-          setRating(0);
-          setReview('');
-        })
-        .catch(() => {
+    if (!isSubmitDisabled) {
+      dispatch(postReview({ offerId, comment, rating }))
+        .then((action) => {
+          if (mountedRef.current && postReview.fulfilled.match(action)) {
+            dispatchDraft({ type: 'submitted' });
+          }
         });
     }
   };
 
   return (
-    <form className="reviews__form form" action="#" method="post" onSubmit={handleSubmit}>
+    <form className="reviews__form form" onSubmit={handleReviewFormSubmit}>
       <label className="reviews__label form__label" htmlFor="review">
         Your review
       </label>
@@ -57,6 +90,7 @@ function ReviewForm({ offerId }: ReviewFormProps): JSX.Element {
               id={`${value}-stars`}
               type="radio"
               checked={rating === value}
+              disabled={isPosting}
               onChange={handleRatingChange}
             />
             <label
@@ -78,6 +112,7 @@ function ReviewForm({ offerId }: ReviewFormProps): JSX.Element {
         name="review"
         placeholder="Tell how was your stay, what you like and what can be improved"
         value={review}
+        disabled={isPosting}
         onChange={handleReviewChange}
       >
       </textarea>
@@ -86,11 +121,11 @@ function ReviewForm({ offerId }: ReviewFormProps): JSX.Element {
         <p className="reviews__help">
           To submit review please make sure to set{' '}
           <span className="reviews__star">rating</span> and describe your stay
-          with at least <b className="reviews__text-amount">50 characters</b>.
+          with at least <b className="reviews__text-amount">{ReviewLength.Minimum} characters</b>.
         </p>
 
         {reviewError && (
-          <p className="reviews__error">
+          <p className="reviews__error" role="alert">
             {reviewError}
           </p>
         )}
@@ -98,7 +133,7 @@ function ReviewForm({ offerId }: ReviewFormProps): JSX.Element {
         <button
           className="reviews__submit form__submit button"
           type="submit"
-          disabled={!isValid || isPosting}
+          disabled={isSubmitDisabled}
         >
           Submit
         </button>
