@@ -6,7 +6,7 @@ import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { login } from '../../store/slices/user-slice';
 import { selectAuthorizationError, selectAuthorizationStatus } from '../../store/user-selectors';
 import { changeCity } from '../../store/slices/offers-slice';
-import { AppRoute, AuthorizationStatus, CITIES, CityName } from '../../const';
+import { AppRoute, AuthorizationStatus, CITIES } from '../../const';
 import './login-page.css';
 
 const PASSWORD_PATTERN = '^(?=.*[a-zA-Z])(?=.*\\d).+$';
@@ -17,6 +17,7 @@ function LoginPage() : JSX.Element {
   const authorizationError = useAppSelector(selectAuthorizationError);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [shortcutCity] = useState(() => CITIES[Math.floor(Math.random() * CITIES.length)]);
 
   const handleEmailChange = (evt: ChangeEvent<HTMLInputElement>) => {
     setEmail(evt.target.value);
@@ -27,10 +28,7 @@ function LoginPage() : JSX.Element {
   };
 
   const handleCityClick = () => {
-    const city = CITIES.find(({ name }) => name === CityName.Amsterdam);
-    if (city) {
-      dispatch(changeCity(city));
-    }
+    dispatch(changeCity(shortcutCity));
   };
 
   const handleLoginFormSubmit = (evt: FormEvent<HTMLFormElement>) => {
@@ -57,7 +55,7 @@ function LoginPage() : JSX.Element {
         <div className="page__login-container container">
           <section className="login">
             <h1 className="login__title">Sign in</h1>
-            {authorizationError && <p className="login__error">{authorizationError}</p>}
+            {authorizationError && <p className="login__error" role="alert">{authorizationError}</p>}
             <form className="login__form form" onSubmit={handleLoginFormSubmit}>
               <div className="login__input-wrapper form__input-wrapper">
                 <label className="visually-hidden">E-mail</label>
@@ -91,7 +89,7 @@ function LoginPage() : JSX.Element {
           <section className="locations locations--login locations--current">
             <div className="locations__item">
               <Link className="locations__item-link" to={AppRoute.Main} onClick={handleCityClick}>
-                <span>{CityName.Amsterdam}</span>
+                <span>{shortcutCity.name}</span>
               </Link>
             </div>
           </section>

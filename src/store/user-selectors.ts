@@ -13,3 +13,4 @@ export const selectAuthorizationStatus = ({ user }: RootState): AuthorizationSta
 };
 
 export const selectAuthorizationError = (state: RootState) => state.user.authorizationError;
+export const selectLogoutError = (state: RootState) => state.user.logoutError;

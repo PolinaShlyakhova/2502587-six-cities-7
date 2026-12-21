@@ -1,10 +1,11 @@
 import axios from 'axios';
 import MockAdapter from 'axios-mock-adapter';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TOKEN_HEADER, TOKEN_NAME } from '../const';
 import { fullOffer, newerReview, offer, otherOffer, review, user } from '../test-utils/fixtures';
 import {changeCity, changeSortType, fetchFavorites, fetchNearbyOffers, fetchOfferDetails, fetchOffers, toggleFavorite,} from './slices/offers-slice';
 import { fetchReviews, postReview } from './slices/reviews-slice';
-import { checkAuthorization, login, logout } from './slices/user-slice';
+import { checkAuthorization, endSession, login, logout } from './slices/user-slice';
 
 const api = axios.create();
 const dispatch = vi.fn();
@@ -32,7 +33,7 @@ describe('Типы действий Redux', () => {
   it('Использует формат домен/действие для префиксов thunk', () => {
     expect([
       fetchOffers, fetchOfferDetails, fetchNearbyOffers, fetchFavorites, toggleFavorite,
-      fetchReviews, postReview, login, checkAuthorization,
+      fetchReviews, postReview, login, checkAuthorization, endSession,
     ].map((thunk) => thunk.typePrefix)).toEqual([
       'offers/fetchOffers',
       'offers/fetchOfferDetails',
@@ -43,6 +44,7 @@ describe('Типы действий Redux', () => {
       'reviews/postReview',
       'user/login',
       'user/checkAuthorization',
+      'user/endSession',
     ]);
   });
 });
@@ -178,5 +180,77 @@ describe('Асинхронные операции', () => {
     const action = await checkAuthorization()(dispatch, getState, extra);
 
     expect(action).toMatchObject({ type: checkAuthorization.rejected.type, error: { message: 'Request failed with status code 401' } });
+  });
+});
+
+describe('Сеанс пользователя', () => {
+  const credentials = { email: user.email, password: 'Password42' };
+  const token = 'session-token';
+  let previousToken: string | null;
+
+  beforeEach(() => {
+    previousToken = localStorage.getItem(TOKEN_NAME);
+    localStorage.removeItem(TOKEN_NAME);
+  });
+
+  afterEach(() => {
+    if (previousToken === null) {
+      localStorage.removeItem(TOKEN_NAME);
+    } else {
+      localStorage.setItem(TOKEN_NAME, previousToken);
+    }
+  });
+
+  it('Сохраняет токен после успешного входа', async () => {
+    apiMock.onPost('/login', credentials).reply(200, { ...user, token });
+
+    const action = await login(credentials)(dispatch, getState, extra);
+
+    expect(action).toMatchObject({ type: login.fulfilled.type, payload: user });
+    expect(localStorage.getItem(TOKEN_NAME)).toBe(token);
+  });
+
+  it('Передаёт сообщение сервера о неверных данных входа', async () => {
+    const message = 'Проверьте пароль';
+    apiMock.onPost('/login', credentials).reply(400, {
+      message: 'Ошибка входа',
+      details: [{ property: 'password', messages: [message] }],
+    });
+
+    const action = await login(credentials)(dispatch, getState, extra);
+
+    expect(action).toMatchObject({ type: login.rejected.type, payload: message });
+    expect(localStorage.getItem(TOKEN_NAME)).toBeNull();
+  });
+
+  it('Распознаёт недоступность сервера при проверке сеанса', async () => {
+    apiMock.onGet('/login').networkError();
+
+    const action = await checkAuthorization()(dispatch, getState, extra);
+
+    expect(action).toMatchObject({
+      type: checkAuthorization.rejected.type,
+      payload: 'Сервер недоступен. Попробуйте войти позже.',
+    });
+  });
+
+  it('Завершает текущий сеанс на сервере и удаляет токен', async () => {
+    localStorage.setItem(TOKEN_NAME, token);
+    apiMock.onDelete('/logout').reply(204);
+
+    const action = await endSession()(dispatch, getState, extra);
+
+    expect(action.type).toBe(endSession.fulfilled.type);
+    expect(dispatch).toHaveBeenCalledWith(logout());
+    expect(apiMock.history.delete[0].headers?.[TOKEN_HEADER]).toBe(token);
+    expect(localStorage.getItem(TOKEN_NAME)).toBeNull();
+  });
+
+  it('Завершает локальный сеанс без запроса, если токен отсутствует', async () => {
+    const action = await endSession()(dispatch, getState, extra);
+
+    expect(action.type).toBe(endSession.fulfilled.type);
+    expect(dispatch).toHaveBeenCalledWith(logout());
+    expect(apiMock.history.delete).toHaveLength(0);
   });
 });

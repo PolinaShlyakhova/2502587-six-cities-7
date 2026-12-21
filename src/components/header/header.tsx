@@ -1,10 +1,10 @@
 import { memo, useCallback } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
-import { logout } from '../../store/slices/user-slice';
-import { selectAuthorizationStatus, selectUser } from '../../store/user-selectors';
+import { endSession } from '../../store/slices/user-slice';
+import { selectAuthorizationStatus, selectLogoutError, selectUser } from '../../store/user-selectors';
 import { selectFavoriteCount } from '../../store/slices/offers-slice';
-import { AppRoute, AuthorizationStatus, TOKEN_NAME } from '../../const';
+import { AppRoute, AuthorizationStatus } from '../../const';
 
 function Header(): JSX.Element {
   const dispatch = useAppDispatch();
@@ -12,10 +12,10 @@ function Header(): JSX.Element {
   const authorizationStatus = useAppSelector(selectAuthorizationStatus);
   const user = useAppSelector(selectUser);
   const favoriteCount = useAppSelector(selectFavoriteCount);
+  const logoutError = useAppSelector(selectLogoutError);
 
   const handleLogoutClick = useCallback(() => {
-    localStorage.removeItem(TOKEN_NAME);
-    dispatch(logout());
+    dispatch(endSession());
     navigate(AppRoute.Main, { replace: true });
   }, [dispatch, navigate]);
 
@@ -24,9 +24,13 @@ function Header(): JSX.Element {
       <div className="container">
         <div className="header__wrapper">
           <div className="header__left">
-            <Link className="header__logo-link" to={AppRoute.Main}>
+            <NavLink
+              className={({ isActive }) => isActive ? 'header__logo-link header__logo-link--active' : 'header__logo-link'}
+              to={AppRoute.Main}
+              end
+            >
               <img className="header__logo" src="/img/logo.svg" alt="6 cities logo" width="81" height="41"/>
-            </Link>
+            </NavLink>
           </div>
           <nav className="header__nav">
             <ul className="header__nav-list">
@@ -60,6 +64,7 @@ function Header(): JSX.Element {
             </ul>
           </nav>
         </div>
+        {logoutError && <p role="alert">{logoutError}</p>}
       </div>
     </header>
   );

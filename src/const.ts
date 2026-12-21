@@ -6,6 +6,7 @@ export const RATING_PERCENT_PER_POINT = 20;
 
 export enum ApiRoute {
   Login = '/login',
+  Logout = '/logout',
   Offers = '/offers',
   Nearby = 'nearby',
   Favorites = '/favorite',

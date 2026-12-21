@@ -13,7 +13,7 @@ const error = new Error('Ошибка запроса');
 describe('Редьюсер пользователя', () => {
   it('Начинает с неизвестного статуса авторизации и пустых данных пользователя и ошибки', () => {
     expect(initialState).toEqual({
-      user: AuthorizationStatus.Unknown, authorizationError: null,
+      user: AuthorizationStatus.Unknown, authorizationError: null, logoutError: null,
     });
   });
 

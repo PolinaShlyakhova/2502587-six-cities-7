@@ -1,17 +1,17 @@
-import axios from 'axios';
 import MockAdapter from 'axios-mock-adapter';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoute, CITIES, getOfferUrl } from '../../const';
 import { fullOffer, offer, otherOffer, review, user } from '../../test-utils/fixtures';
 import { makeTestStore } from '../../test-utils/test-store';
 import { selectUser } from '../../store/user-selectors';
+import { createAPI } from '../../api';
 import App from './app';
 
-const api = axios.create();
+const api = createAPI();
 let apiMock: MockAdapter;
 let previousToken: string | null;
 const TOKEN_KEY = 'six-cities-token';
@@ -52,6 +52,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   apiMock.restore();
   if (previousToken === null) {
     localStorage.removeItem(TOKEN_KEY);
@@ -65,6 +66,7 @@ describe('Маршрутизация приложения', () => {
     renderAt(AppRoute.Main);
 
     expect(await screen.findByRole('heading', { name: 'Cities' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '6 cities logo' })).toHaveClass('header__logo-link--active');
     const [cityList] = within(screen.getByRole('main')).getAllByRole('list');
     const cityLinks = within(cityList).getAllByRole('link');
     expect(cityLinks.map((link) => link.textContent)).toEqual([
@@ -80,6 +82,7 @@ describe('Маршрутизация приложения', () => {
 
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     expect(screen.getByTestId('router-location').textContent).toBe('/login');
+    expect(screen.getByRole('link', { name: '6 cities logo' })).not.toHaveClass('header__logo-link--active');
   });
 
   it('Ждёт проверки сеанса на /login и перенаправляет авторизованного пользователя на главную', async () => {
@@ -101,13 +104,27 @@ describe('Маршрутизация приложения', () => {
     expect(screen.getByRole('link', { name: new RegExp(user.email) })).toHaveAttribute('href', AppRoute.Favorites);
   });
 
-  it('Открывает главную с выбранным Амстердамом по ссылке со страницы входа', async () => {
+  it.each([
+    [0, 'Paris'],
+    [0.55, 'Amsterdam'],
+    [0.99, 'Dusseldorf'],
+  ])('При случайном значении %s открывает главную с городом %s', async (randomValue, cityName) => {
     const visitor = userEvent.setup();
+    const city = CITIES.find(({ name }) => name === cityName) ?? CITIES[0];
+    apiMock.onGet('/offers').reply(200, [{ ...offer, city }]);
+    const random = vi.spyOn(Math, 'random').mockReturnValue(randomValue);
     renderAt(AppRoute.Login);
 
-    await visitor.click(await screen.findByRole('link', { name: 'Amsterdam' }));
+    const shortcut = await screen.findByRole('link', { name: cityName });
+    expect(shortcut).toHaveAttribute('href', AppRoute.Main);
 
-    expect(await screen.findByText('We could not find any property available at the moment in Amsterdam')).toBeInTheDocument();
+    random.mockReturnValue(randomValue === 0 ? 0.99 : 0);
+    await visitor.type(screen.getByPlaceholderText('Email'), 'visitor@example.com');
+    expect(screen.getByRole('link', { name: cityName })).toBe(shortcut);
+    await visitor.click(shortcut);
+
+    expect(await screen.findByText(`1 places to stay in ${cityName}`)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: cityName })).toHaveClass('tabs__item--active');
     expect(screen.getByTestId('router-location').textContent).toBe(AppRoute.Main);
   });
 
@@ -492,6 +509,7 @@ describe('Взаимодействие со страницами приложе�
     const token = 'test-token';
     apiMock.onPost('/login', { email: user.email, password }).reply(200, { ...user, token });
     apiMock.onGet('/favorite').reply(200, []);
+    apiMock.onDelete('/logout').reply(204);
     renderAt(AppRoute.Main);
 
     await visitor.click(await screen.findByRole('link', { name: 'Sign in' }));
@@ -504,15 +522,50 @@ describe('Взаимодействие со страницами приложе�
     expect(await screen.findByRole('heading', { name: 'Cities' })).toBeInTheDocument();
     expect(screen.getByTestId('router-location').textContent).toBe(AppRoute.Main);
     expect(localStorage.getItem(TOKEN_KEY)).toBe(token);
+    expect(apiMock.history.post[0].baseURL).toBe('https://14.design.htmlacademy.pro/six-cities');
+    expect(apiMock.history.post[0].headers?.['Content-Type']).toBe('application/json');
+    expect(JSON.parse(apiMock.history.post[0].data as string)).toEqual({ email: user.email, password });
 
     await visitor.click(screen.getByRole('link', { name: new RegExp(user.email) }));
     expect(await screen.findByText('Nothing yet saved.')).toBeInTheDocument();
     expect(screen.getByTestId('router-location').textContent).toBe(AppRoute.Favorites);
+    expect(apiMock.history.get.find(({ url }) => url === '/favorite')?.headers?.['X-Token']).toBe(token);
 
     await visitor.click(screen.getByRole('button', { name: 'Log Out' }));
 
     expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument();
     expect(screen.getByTestId('router-location').textContent).toBe(AppRoute.Main);
+    expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
+    expect(apiMock.history.delete).toHaveLength(1);
+    expect(apiMock.history.delete[0].url).toBe('/logout');
+    expect(apiMock.history.delete[0].headers?.['X-Token']).toBe(token);
+  });
+
+  it('Сообщает о недоступности сервера при отправке формы входа', async () => {
+    const visitor = userEvent.setup();
+    apiMock.onPost('/login').networkError();
+    renderAt(AppRoute.Login);
+
+    await visitor.type(await screen.findByPlaceholderText('Email'), user.email);
+    await visitor.type(screen.getByPlaceholderText('Password'), 'Password42');
+    await visitor.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Сервер недоступен');
+    expect(screen.getByTestId('router-location').textContent).toBe(AppRoute.Login);
+  });
+
+  it('Завершает локальный сеанс и показывает сообщение, если сервер выхода недоступен', async () => {
+    const visitor = userEvent.setup();
+    localStorage.setItem(TOKEN_KEY, 'test-token');
+    apiMock.onGet('/login').reply(200, user);
+    apiMock.onGet('/favorite').reply(200, []);
+    apiMock.onDelete('/logout').networkError();
+    renderAt(AppRoute.Main);
+
+    await visitor.click(await screen.findByRole('button', { name: 'Log Out' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось завершить сеанс на сервере');
+    expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument();
     expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
   });
 

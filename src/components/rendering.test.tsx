@@ -14,6 +14,7 @@ import CitiesList from './cities-list/cities-list';
 import EmptyPlaces from './empty-places/empty-places';
 import FavoritesEmptyPage from './favorites-empty-page/favorites-empty-page';
 import Header from './header/header';
+import LoadError from './load-error/load-error';
 import LoginPage from './login-page/login-page';
 import NotFoundPage from './not-found-page/not-found-page';
 import OffersList from './offers-list/offers-list';
@@ -367,5 +368,19 @@ describe('Индикатор загрузки', () => {
     const { container } = render(<Spinner />);
 
     expect(container.querySelector('.spinner .spinner__circle')).toBeInTheDocument();
+  });
+});
+
+describe('Ошибка загрузки', () => {
+  it('Показывает сообщение и повторяет загрузку по нажатию кнопки', async () => {
+    const visitor = userEvent.setup();
+    const onRetry = vi.fn();
+    const message = 'Не удалось загрузить предложения.';
+    render(<LoadError message={message} onRetry={onRetry} />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent(message);
+    await visitor.click(screen.getByRole('button', { name: 'Повторить' }));
+
+    expect(onRetry).toHaveBeenCalledTimes(1);
   });
 });
