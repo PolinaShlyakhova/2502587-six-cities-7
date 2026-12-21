@@ -119,6 +119,27 @@ describe('Маршрутизация приложения', () => {
     expect(await screen.findByRole('heading', { name: 'Saved listing' })).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: offer.title })).toBeInTheDocument();
     expect(screen.getByTestId('router-location').textContent).toBe('/favorites');
+    expect(apiMock.history.get.filter(({ url }) => url === '/favorite')).toHaveLength(1);
+  });
+
+  it('Загружает счётчик на главной и запрашивает актуальный список при переходе в избранное', async () => {
+    const visitor = userEvent.setup();
+    const savedOffer = { ...offer, isFavorite: true };
+    const anotherSavedOffer = { ...cologneOffer, isFavorite: true };
+    apiMock.onGet('/login').reply(200, user);
+    apiMock.onGet('/favorite').replyOnce(200, [savedOffer]);
+    apiMock.onGet('/favorite').reply(200, [savedOffer, anotherSavedOffer]);
+    renderAt(AppRoute.Main);
+
+    const profile = await screen.findByRole('link', { name: new RegExp(user.email) });
+    expect(await within(profile).findByText('1')).toBeInTheDocument();
+    expect(screen.getByTestId('router-location').textContent).toBe(AppRoute.Main);
+    await visitor.click(profile);
+
+    expect(await screen.findByRole('heading', { name: 'Saved listing' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: anotherSavedOffer.title })).toBeInTheDocument();
+    expect(within(screen.getByRole('link', { name: new RegExp(user.email) })).getByText('2')).toBeInTheDocument();
+    expect(apiMock.history.get.filter(({ url }) => url === '/favorite')).toHaveLength(2);
   });
 
   it('Открывает список предложений выбранного города по ссылке из избранного', async () => {
@@ -434,6 +455,7 @@ describe('Взаимодействие со страницами приложе�
       respondToAuthorization = resolve;
     });
     apiMock.onGet('/login').reply(() => authorizationResponse);
+    apiMock.onGet('/favorite').reply(200, []);
     const addUrl = `/favorite/${offer.id}/1`;
     const removeUrl = `/favorite/${offer.id}/0`;
     apiMock.onPost(addUrl).reply(200, { ...offer, isFavorite: true });

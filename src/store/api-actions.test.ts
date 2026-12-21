@@ -8,7 +8,7 @@ import { checkAuthorization, login, logout } from './slices/user-slice';
 
 const api = axios.create();
 const dispatch = vi.fn();
-const getState = () => undefined;
+const getState = () => ({ offers: { favoritesRequest: null } });
 const extra = { api };
 const detailsUrl = `/offers/${offer.id}`;
 const nearbyUrl = `${detailsUrl}/nearby`;

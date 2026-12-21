@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CITIES } from '../../const';
 import { fullOffer, offer, otherOffer } from '../../test-utils/fixtures';
 import { makeTestStore } from '../../test-utils/test-store';
+import { logout } from './user-slice';
 import reducer, {
   changeCity, changeSortType, fetchOffers,
   fetchOfferDetails, fetchNearbyOffers, fetchFavorites, toggleFavorite,
@@ -26,7 +27,7 @@ describe('Редьюсер предложений', () => {
       isOfferLoading: false,
       offerDetailsFailure: null,
       favoriteOffers: [],
-      isFavoritesLoading: false,
+      favoritesRequest: null,
       favoritesError: null,
     });
   });
@@ -96,13 +97,34 @@ describe('Редьюсер предложений', () => {
     const pending = reducer(state, fetchFavorites.pending(requestId, undefined));
     const favoriteOffer = { ...offer, isFavorite: true };
 
-    expect(pending).toEqual({ ...state, isFavoritesLoading: true });
+    expect(pending).toEqual({ ...state, favoritesRequest: { id: requestId, changes: [] } });
     expect(reducer(pending, fetchFavorites.fulfilled([favoriteOffer], requestId, undefined))).toEqual({
       ...initialState, favoriteOffers: [favoriteOffer],
     });
     const failed = reducer(pending, fetchFavorites.rejected(error, requestId, undefined));
     expect(failed).toEqual({ ...state, favoritesError: 'Не удалось загрузить избранное.' });
     expect(reducer(failed, fetchFavorites.pending(requestId, undefined))).toEqual(pending);
+  });
+
+  it('Учитывает изменения закладок, подтверждённые во время загрузки избранного', () => {
+    const savedOffer = { ...offer, isFavorite: true };
+    const newFavorite = { ...otherOffer, isFavorite: true };
+    const pending = reducer({ ...initialState, favoriteOffers: [savedOffer] }, fetchFavorites.pending(requestId, undefined));
+    const afterRemoval = reducer(pending, toggleFavorite.fulfilled(offer, 'remove', { offerId: offer.id, isFavorite: true }));
+    const afterAddition = reducer(afterRemoval, toggleFavorite.fulfilled(newFavorite, 'add', { offerId: otherOffer.id, isFavorite: false }));
+    expect(afterAddition.favoriteOffers).toEqual([newFavorite]);
+
+    const loaded = reducer(afterAddition, fetchFavorites.fulfilled([savedOffer], requestId, undefined));
+    expect(loaded.favoriteOffers).toEqual([newFavorite]);
+  });
+
+  it('Сбрасывает избранное при выходе и игнорирует запоздавший ответ', () => {
+    const favorite = { ...offer, isFavorite: true };
+    const pending = reducer({ ...initialState, favoriteOffers: [favorite] }, fetchFavorites.pending(requestId, undefined));
+    const loggedOut = reducer(pending, logout());
+
+    expect(loggedOut).toEqual(initialState);
+    expect(reducer(loggedOut, fetchFavorites.fulfilled([favorite], requestId, undefined))).toEqual(initialState);
   });
 
   it('Обновляет статус предложения во всех списках и добавляет его в избранное один раз', () => {

@@ -4,8 +4,13 @@ import type { ApiRequestConfig, ApiRequestErrorConfig } from '../../api';
 import type { RootState } from '../store';
 import { ApiRoute, CITIES, CityName, HttpStatus, FavoriteStatus } from '../../const';
 import type { City, Offer, SortType, FullOffer } from '../../types';
+import { logout } from './user-slice';
 
 type FavoriteChange = { offerId: string; isFavorite: boolean };
+type FavoritesRequest = { id: string; changes: Offer[] };
+type FavoritesRequestConfig = ApiRequestErrorConfig & {
+  state: { offers: { favoritesRequest: FavoritesRequest | null } };
+};
 
 const OfferDetailsError = {
   NotFound: 'NOT_FOUND',
@@ -29,7 +34,7 @@ export type OffersState = {
   isOfferLoading: boolean;
   offerDetailsFailure: OfferDetailsFailure | null;
   favoriteOffers: Offer[];
-  isFavoritesLoading: boolean;
+  favoritesRequest: FavoritesRequest | null;
   favoritesError: string | null;
 };
 
@@ -46,7 +51,7 @@ const INITIAL_STATE: OffersState = {
   isOfferLoading: false,
   offerDetailsFailure: null,
   favoriteOffers: [],
-  isFavoritesLoading: false,
+  favoritesRequest: null,
   favoritesError: null,
 };
 
@@ -107,7 +112,7 @@ export const toggleFavorite = createAsyncThunk<
   }
 );
 
-export const fetchFavorites = createAsyncThunk<Offer[], undefined, ApiRequestErrorConfig>(
+export const fetchFavorites = createAsyncThunk<Offer[], undefined, FavoritesRequestConfig>(
   'offers/fetchFavorites',
   async (...[, { extra, rejectWithValue }]) => {
     try {
@@ -117,8 +122,19 @@ export const fetchFavorites = createAsyncThunk<Offer[], undefined, ApiRequestErr
     } catch {
       return rejectWithValue(FAVORITES_LOAD_ERROR);
     }
-  }
+  },
+  { condition: (...[, { getState }]) => getState().offers.favoritesRequest === null }
 );
+
+function updateFavoriteOffers(favorites: Offer[], updatedOffer: Offer): void {
+  const index = favorites.findIndex((offer) => offer.id === updatedOffer.id);
+  if (updatedOffer.isFavorite && index === -1) {
+    favorites.push(updatedOffer);
+  }
+  if (!updatedOffer.isFavorite && index !== -1) {
+    favorites.splice(index, 1);
+  }
+}
 
 const offersSlice = createSlice({
   name: 'offers',
@@ -186,25 +202,35 @@ const offersSlice = createSlice({
           state.offerDetails.isFavorite = updatedOffer.isFavorite;
         }
 
-        if (updatedOffer.isFavorite) {
-          if (!state.favoriteOffers.some((favoriteOffer) => favoriteOffer.id === updatedOffer.id)) {
-            state.favoriteOffers.push(updatedOffer);
-          }
-        } else {
-          state.favoriteOffers = state.favoriteOffers.filter((favoriteOffer) => favoriteOffer.id !== updatedOffer.id);
-        }
+        updateFavoriteOffers(state.favoriteOffers, updatedOffer);
+        state.favoritesRequest?.changes.push(updatedOffer);
       })
-      .addCase(fetchFavorites.pending, (state) => {
-        state.isFavoritesLoading = true;
+      .addCase(fetchFavorites.pending, (state, action) => {
+        state.favoritesRequest = { id: action.meta.requestId, changes: [] };
         state.favoritesError = null;
       })
       .addCase(fetchFavorites.fulfilled, (state, action) => {
-        state.isFavoritesLoading = false;
-        state.favoriteOffers = action.payload;
+        const request = state.favoritesRequest;
+        if (request?.id !== action.meta.requestId) {
+          return;
+        }
+
+        const favorites = [...action.payload];
+        request.changes.forEach((updatedOffer) => updateFavoriteOffers(favorites, updatedOffer));
+        state.favoriteOffers = favorites;
+        state.favoritesRequest = null;
       })
       .addCase(fetchFavorites.rejected, (state, action) => {
-        state.isFavoritesLoading = false;
+        if (state.favoritesRequest?.id !== action.meta.requestId) {
+          return;
+        }
+        state.favoritesRequest = null;
         state.favoritesError = action.payload || FAVORITES_LOAD_ERROR;
+      })
+      .addCase(logout, (state) => {
+        state.favoriteOffers = [];
+        state.favoritesRequest = null;
+        state.favoritesError = null;
       });
   },
 });
@@ -224,7 +250,7 @@ export const selectIsOfferNotFound = (state: RootState) =>
 export const selectCurrentOfferId = (state: RootState) =>
   selectOfferDetails(state)?.id ?? state.offers.offerDetailsFailure?.offerId ?? null;
 export const selectFavoriteCount = (state: RootState) => selectFavoriteOffers(state).length;
-export const selectIsFavoritesLoading = (state: RootState) => state.offers.isFavoritesLoading;
+export const selectIsFavoritesLoading = (state: RootState) => state.offers.favoritesRequest !== null;
 export const selectFavoritesError = (state: RootState) => state.offers.favoritesError;
 
 export const selectSortedOffers = createSelector(
