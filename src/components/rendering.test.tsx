@@ -94,7 +94,7 @@ describe('Шапка сайта', () => {
     expect(profile).toHaveAttribute('href', AppRoute.Favorites);
     expect(within(profile).getByText('1')).toBeInTheDocument();
     expect(within(profile).getByRole('img', { name: 'User avatar' })).toHaveAttribute('src', user.avatarUrl);
-    expect(screen.getByRole('button', { name: 'Log Out' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
   });
 });
 

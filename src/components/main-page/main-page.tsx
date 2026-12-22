@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import classNames from 'classnames';
 import Header from '../header/header';
 import OffersList from '../offers-list/offers-list';
@@ -9,7 +9,7 @@ import EmptyPlaces from '../empty-places/empty-places';
 import LoadError from '../load-error/load-error';
 import Spinner from '../spinner/spinner';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
-import {changeCity, fetchOffers, selectCity, selectIsOffersLoading, selectOffersError, selectSortedOffers,} from '../../store/slices/offers-slice';
+import {changeCity, fetchOffers, selectCity, selectHasLoadedOffers, selectIsOffersLoading, selectOffersError, selectSortedOffers,} from '../../store/slices/offers-slice';
 import { CITIES } from '../../const';
 import type { City } from '../../types';
 
@@ -18,10 +18,18 @@ function MainPage(): JSX.Element {
   const [activeOfferId, setActiveOfferId] = useState<string | null>(null);
 
   const city = useAppSelector(selectCity);
+  const hasLoadedOffers = useAppSelector(selectHasLoadedOffers);
   const isOffersLoading = useAppSelector(selectIsOffersLoading);
   const offersError = useAppSelector(selectOffersError);
   const sortedOffers = useAppSelector(selectSortedOffers);
-  const hasOffers = sortedOffers.length > 0;
+  const offerCount = sortedOffers.length;
+  const hasOffers = offerCount > 0;
+
+  useEffect(() => {
+    if (!hasLoadedOffers && !isOffersLoading && !offersError) {
+      dispatch(fetchOffers());
+    }
+  }, [dispatch, hasLoadedOffers, isOffersLoading, offersError]);
 
   const handleCityClick = useCallback((newCity: City) => {
     dispatch(changeCity(newCity));
@@ -31,7 +39,7 @@ function MainPage(): JSX.Element {
     dispatch(fetchOffers());
   };
 
-  if (isOffersLoading || offersError) {
+  if (!hasLoadedOffers || isOffersLoading || offersError) {
     return (
       <div className="page page--gray page--main">
         <Header />
@@ -70,7 +78,7 @@ function MainPage(): JSX.Element {
             <div className="cities__places-container container">
               <section className="cities__places places">
                 <h2 className="visually-hidden">Places</h2>
-                <b className="places__found">{sortedOffers.length} places to stay in {city.name}</b>
+                <b className="places__found">{offerCount} {offerCount === 1 ? 'place' : 'places'} to stay in {city.name}</b>
                 <SortingOptions />
                 <OffersList
                   offers={sortedOffers}

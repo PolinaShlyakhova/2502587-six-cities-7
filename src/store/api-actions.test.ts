@@ -1,6 +1,7 @@
 import axios from 'axios';
 import MockAdapter from 'axios-mock-adapter';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createAPI } from '../api';
 import { TOKEN_HEADER, TOKEN_NAME } from '../const';
 import { fullOffer, newerReview, offer, otherOffer, review, user } from '../test-utils/fixtures';
 import {changeCity, changeSortType, fetchFavorites, fetchNearbyOffers, fetchOfferDetails, fetchOffers, toggleFavorite,} from './slices/offers-slice';
@@ -9,7 +10,13 @@ import { checkAuthorization, endSession, login, logout } from './slices/user-sli
 
 const api = axios.create();
 const dispatch = vi.fn();
-const getState = () => ({ offers: { favoritesRequest: null } });
+const getState = () => ({
+  offers: {
+    favoritesRequest: null, hasLoadedFavorites: true, favoriteUpdateRequests: {},
+    favoriteSession: 0, favoriteRevision: 0, isOffersLoading: false,
+  },
+  user: { isLoggingIn: false, isEndingSession: false, isCheckingAuthorization: false },
+});
 const extra = { api };
 const detailsUrl = `/offers/${offer.id}`;
 const nearbyUrl = `${detailsUrl}/nearby`;
@@ -130,6 +137,25 @@ describe('Асинхронные операции', () => {
       type: toggleFavorite.rejected.type, payload: 'Не удалось изменить статус избранного',
     });
     expect(apiMock.history.post.map((request) => request.url)).toEqual([url]);
+  });
+
+  it('Отправляет изменение избранного с токеном сеанса, в котором был начат запрос', async () => {
+    const appApi = createAPI();
+    const appApiMock = new MockAdapter(appApi, { onNoMatch: 'throwException' });
+    const url = `/favorite/${offer.id}/1`;
+    appApiMock.onPost(url).reply(200, { ...offer, isFavorite: true });
+
+    try {
+      localStorage.setItem(TOKEN_NAME, 'original-token');
+      const pending = toggleFavorite({ offerId: offer.id, isFavorite: false })(dispatch, getState, { api: appApi });
+      localStorage.setItem(TOKEN_NAME, 'next-token');
+
+      expect(toggleFavorite.fulfilled.match(await pending)).toBe(true);
+      expect(appApiMock.history.post[0].headers?.[TOKEN_HEADER]).toBe('original-token');
+    } finally {
+      appApiMock.restore();
+      localStorage.removeItem(TOKEN_NAME);
+    }
   });
 
   it('Загружает отзывы запрошенного предложения', async () => {
