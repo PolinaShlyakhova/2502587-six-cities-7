@@ -9,7 +9,7 @@ export const isServerUnavailable = (error: unknown): boolean =>
   (!error.response || error.response.status >= 500);
 
 const ApiConfig = {
-  BaseUrl: 'https://16.design.htmlacademy.pro/six-cities',
+  BaseUrl: 'https://14.design.htmlacademy.pro/six-cities',
   RequestTimeout: 5000,
 } as const;
 
