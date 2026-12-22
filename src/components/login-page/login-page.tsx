@@ -3,7 +3,7 @@ import { Link, Navigate } from 'react-router-dom';
 import Header from '../header/header';
 import Spinner from '../spinner/spinner';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
-import { login } from '../../store/slices/user-slice';
+import { login, selectIsLoginPending } from '../../store/slices/user-slice';
 import { selectAuthorizationError, selectAuthorizationStatus } from '../../store/user-selectors';
 import { changeCity } from '../../store/slices/offers-slice';
 import { AppRoute, AuthorizationStatus, CITIES } from '../../const';
@@ -15,6 +15,7 @@ function LoginPage() : JSX.Element {
   const dispatch = useAppDispatch();
   const authorizationStatus = useAppSelector(selectAuthorizationStatus);
   const authorizationError = useAppSelector(selectAuthorizationError);
+  const isLoginPending = useAppSelector(selectIsLoginPending);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [shortcutCity] = useState(() => CITIES[Math.floor(Math.random() * CITIES.length)]);
@@ -83,7 +84,7 @@ function LoginPage() : JSX.Element {
                   onChange={handlePasswordChange}
                 />
               </div>
-              <button className="login__submit form__submit button" type="submit">Sign in</button>
+              <button className="login__submit form__submit button" type="submit" disabled={isLoginPending}>Sign in</button>
             </form>
           </section>
           <section className="locations locations--login locations--current">

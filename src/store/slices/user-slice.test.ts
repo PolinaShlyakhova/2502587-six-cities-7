@@ -14,6 +14,7 @@ describe('Редьюсер пользователя', () => {
   it('Начинает с неизвестного статуса авторизации и пустых данных пользователя и ошибки', () => {
     expect(initialState).toEqual({
       user: AuthorizationStatus.Unknown, authorizationError: null, logoutError: null,
+      isLoggingIn: false, isEndingSession: false, isCheckingAuthorization: false,
     });
   });
 
@@ -26,7 +27,7 @@ describe('Редьюсер пользователя', () => {
 
   it('Сбрасывает предыдущую ошибку при новой попытке входа', () => {
     const state = { ...initialState, authorizationError: 'Предыдущая ошибка' };
-    expect(reducer(state, login.pending(requestId, credentials))).toEqual(initialState);
+    expect(reducer(state, login.pending(requestId, credentials))).toEqual({ ...initialState, isLoggingIn: true });
   });
 
   it('Сохраняет данные пользователя после успешного входа или проверки авторизации', () => {

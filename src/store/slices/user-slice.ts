@@ -16,20 +16,35 @@ type UserState = {
   user: UserData | null | typeof AuthorizationStatus.Unknown;
   authorizationError: string | null;
   logoutError: string | null;
+  isLoggingIn: boolean;
+  isEndingSession: boolean;
+  isCheckingAuthorization: boolean;
+};
+
+type LoginRequestConfig = ApiRequestErrorConfig & {
+  state: { user: Pick<UserState, 'isLoggingIn' | 'isEndingSession'> };
+};
+type AuthorizationRequestConfig = ApiRequestErrorConfig & {
+  state: { user: Pick<UserState, 'isCheckingAuthorization'> };
 };
 
 const INITIAL_STATE: UserState = {
   user: AuthorizationStatus.Unknown,
   authorizationError: null,
   logoutError: null,
+  isLoggingIn: false,
+  isEndingSession: false,
+  isCheckingAuthorization: false,
 };
 
 const AUTH_SERVER_ERROR = 'Сервер недоступен. Попробуйте войти позже.';
 
+export const selectIsLoginPending = ({ user }: LoginRequestConfig['state']): boolean => user.isLoggingIn || user.isEndingSession;
+
 export const login = createAsyncThunk<
   UserData,
   Credentials,
-  ApiRequestErrorConfig
+  LoginRequestConfig
 >(
   'user/login',
   async ({ email, password }, { extra, rejectWithValue }) => {
@@ -46,10 +61,13 @@ export const login = createAsyncThunk<
       const detailMessage = axiosError.response?.data?.details?.[0]?.messages?.[0];
       return rejectWithValue(detailMessage || axiosError.response?.data?.message || 'Неверный логин или пароль');
     }
+  },
+  {
+    condition: (...[, { getState }]) => !selectIsLoginPending(getState()),
   }
 );
 
-export const checkAuthorization = createAsyncThunk<UserData, undefined, ApiRequestErrorConfig>(
+export const checkAuthorization = createAsyncThunk<UserData, undefined, AuthorizationRequestConfig>(
   'user/checkAuthorization',
   async (...[, { extra, rejectWithValue }]) => {
     const { api } = extra;
@@ -62,7 +80,8 @@ export const checkAuthorization = createAsyncThunk<UserData, undefined, ApiReque
       }
       throw error;
     }
-  }
+  },
+  { condition: (...[, { getState }]) => !getState().user.isCheckingAuthorization }
 );
 
 export const logout = createAction('user/logout');
@@ -95,25 +114,40 @@ const userSlice = createSlice({
         state.logoutError = null;
       })
       .addCase(login.pending, (state) => {
+        state.isLoggingIn = true;
         state.authorizationError = null;
         state.logoutError = null;
       })
       .addCase(login.fulfilled, (state, action) => {
+        state.isLoggingIn = false;
         state.user = action.payload;
       })
       .addCase(login.rejected, (state, action) => {
+        state.isLoggingIn = false;
         state.authorizationError = action.payload || 'Ошибка авторизации';
       })
+      .addCase(checkAuthorization.pending, (state) => {
+        state.isCheckingAuthorization = true;
+      })
       .addCase(checkAuthorization.fulfilled, (state, action) => {
+        state.isCheckingAuthorization = false;
         state.user = action.payload;
       })
       .addCase(checkAuthorization.rejected, (state, action) => {
+        state.isCheckingAuthorization = false;
         state.user = null;
         if (action.payload) {
           state.authorizationError = action.payload;
         }
       })
+      .addCase(endSession.pending, (state) => {
+        state.isEndingSession = true;
+      })
+      .addCase(endSession.fulfilled, (state) => {
+        state.isEndingSession = false;
+      })
       .addCase(endSession.rejected, (state, action) => {
+        state.isEndingSession = false;
         state.logoutError = action.payload ?? null;
       });
   },

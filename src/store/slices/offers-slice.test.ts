@@ -19,6 +19,7 @@ describe('Редьюсер предложений', () => {
     expect(initialState).toEqual({
       city: CITIES[0],
       offers: [],
+      hasLoadedOffers: false,
       sortType: 'popular',
       isOffersLoading: false,
       offersError: null,
@@ -27,8 +28,13 @@ describe('Редьюсер предложений', () => {
       isOfferLoading: false,
       offerDetailsFailure: null,
       favoriteOffers: [],
+      hasLoadedFavorites: false,
       favoritesRequest: null,
       favoritesError: null,
+      favoriteUpdateRequests: {},
+      favoriteSession: 0,
+      favoriteRevision: 0,
+      accountSources: {},
     });
   });
 
@@ -59,7 +65,7 @@ describe('Редьюсер предложений', () => {
   it('Сохраняет загруженные предложения и завершает загрузку', () => {
     const state = { ...initialState, isOffersLoading: true, offers: [otherOffer] };
     expect(reducer(state, fetchOffers.fulfilled([offer], requestId, undefined))).toEqual({
-      ...initialState, offers: [offer],
+      ...initialState, offers: [offer], hasLoadedOffers: true,
     });
   });
 
@@ -99,7 +105,7 @@ describe('Редьюсер предложений', () => {
 
     expect(pending).toEqual({ ...state, favoritesRequest: { id: requestId, changes: [] } });
     expect(reducer(pending, fetchFavorites.fulfilled([favoriteOffer], requestId, undefined))).toEqual({
-      ...initialState, favoriteOffers: [favoriteOffer],
+      ...initialState, favoriteOffers: [favoriteOffer], hasLoadedFavorites: true,
     });
     const failed = reducer(pending, fetchFavorites.rejected(error, requestId, undefined));
     expect(failed).toEqual({ ...state, favoritesError: 'Не удалось загрузить избранное.' });
@@ -110,8 +116,12 @@ describe('Редьюсер предложений', () => {
     const savedOffer = { ...offer, isFavorite: true };
     const newFavorite = { ...otherOffer, isFavorite: true };
     const pending = reducer({ ...initialState, favoriteOffers: [savedOffer] }, fetchFavorites.pending(requestId, undefined));
-    const afterRemoval = reducer(pending, toggleFavorite.fulfilled(offer, 'remove', { offerId: offer.id, isFavorite: true }));
-    const afterAddition = reducer(afterRemoval, toggleFavorite.fulfilled(newFavorite, 'add', { offerId: otherOffer.id, isFavorite: false }));
+    const removal = { offerId: offer.id, isFavorite: true };
+    const addition = { offerId: otherOffer.id, isFavorite: false };
+    const removing = reducer(pending, toggleFavorite.pending('remove', removal));
+    const afterRemoval = reducer(removing, toggleFavorite.fulfilled(offer, 'remove', removal));
+    const adding = reducer(afterRemoval, toggleFavorite.pending('add', addition));
+    const afterAddition = reducer(adding, toggleFavorite.fulfilled(newFavorite, 'add', addition));
     expect(afterAddition.favoriteOffers).toEqual([newFavorite]);
 
     const loaded = reducer(afterAddition, fetchFavorites.fulfilled([savedOffer], requestId, undefined));
@@ -123,8 +133,52 @@ describe('Редьюсер предложений', () => {
     const pending = reducer({ ...initialState, favoriteOffers: [favorite] }, fetchFavorites.pending(requestId, undefined));
     const loggedOut = reducer(pending, logout());
 
-    expect(loggedOut).toEqual(initialState);
-    expect(reducer(loggedOut, fetchFavorites.fulfilled([favorite], requestId, undefined))).toEqual(initialState);
+    expect(loggedOut).toEqual({ ...initialState, favoriteSession: 1 });
+    expect(reducer(loggedOut, fetchFavorites.fulfilled([favorite], requestId, undefined))).toBe(loggedOut);
+  });
+
+  it('Игнорирует запись из прежнего сеанса, даже если новый сеанс меняет ту же закладку', () => {
+    const request = { offerId: offer.id, isFavorite: false };
+    const favorite = { ...offer, isFavorite: true };
+    const state = { ...initialState, offers: [offer], hasLoadedFavorites: true };
+    const saving = reducer(state, toggleFavorite.pending('old-session', request));
+    const loggedOut = reducer(saving, logout());
+    const loading = reducer(loggedOut, fetchFavorites.pending(requestId, undefined));
+    const loaded = reducer(loading, fetchFavorites.fulfilled([], requestId, undefined));
+    const savingAgain = reducer(loaded, toggleFavorite.pending('new-session', request));
+
+    expect(reducer(savingAgain, toggleFavorite.fulfilled(favorite, 'old-session', request))).toBe(savingAgain);
+    expect(reducer(savingAgain, toggleFavorite.rejected(error, 'old-session', request))).toBe(savingAgain);
+    expect(reducer(savingAgain, toggleFavorite.fulfilled(favorite, 'new-session', request)).favoriteOffers).toEqual([favorite]);
+  });
+
+  it('Сверяет закладки с текущим избранным, даже если ответ со страницей пришёл позже', () => {
+    const pending = reducer(initialState, fetchFavorites.pending(requestId, undefined));
+    const favorite = { ...otherOffer, isFavorite: true };
+    const loaded = reducer(pending, fetchFavorites.fulfilled([favorite], requestId, undefined));
+    const offers = reducer(loaded, fetchOffers.fulfilled([{ ...offer, isFavorite: true }, otherOffer], requestId, undefined));
+    const details = reducer(offers, fetchOfferDetails.fulfilled({ ...fullOffer, isFavorite: true }, requestId, offer.id));
+    const nearby = reducer(details, fetchNearbyOffers.fulfilled([otherOffer], requestId, offer.id));
+
+    expect(nearby.offers).toEqual([offer, favorite]);
+    expect(nearby.offerDetails).toEqual(fullOffer);
+    expect(nearby.nearbyOffers).toEqual([favorite]);
+  });
+
+  it('Сохраняет статус карточек из ответа для текущего сеанса и сбрасывает его при выходе', () => {
+    const meta = { bookmarkSnapshot: { session: initialState.favoriteSession, revision: 0 } };
+    const loadedOffers = reducer(initialState, fetchOffers.fulfilled([offer], requestId, undefined, meta));
+    const pending = reducer(loadedOffers, fetchFavorites.pending(requestId, undefined));
+    const favorite = { ...offer, isFavorite: true };
+    const loaded = reducer(pending, fetchFavorites.fulfilled([favorite], requestId, undefined));
+
+    expect(loaded.offers).toEqual([offer]);
+    expect(loaded.favoriteOffers).toEqual([favorite]);
+
+    const loggedOut = reducer(loaded, logout());
+    const staleOffers = reducer(loggedOut, fetchOffers.fulfilled([favorite], 'old', undefined, meta));
+    expect(staleOffers.offers).toEqual([offer]);
+    expect(staleOffers.favoriteOffers).toEqual([]);
   });
 
   it('Обновляет статус предложения во всех списках и добавляет его в избранное один раз', () => {
@@ -135,8 +189,9 @@ describe('Редьюсер предложений', () => {
       offerDetails: fullOffer,
     };
     const favorite = { ...offer, isFavorite: true };
-    const action = toggleFavorite.fulfilled(favorite, requestId, { offerId: offer.id, isFavorite: false });
-    const updated = reducer(state, action);
+    const request = { offerId: offer.id, isFavorite: false };
+    const action = toggleFavorite.fulfilled(favorite, requestId, request);
+    const updated = reducer(reducer(state, toggleFavorite.pending(requestId, request)), action);
 
     expect(updated).toEqual({
       ...state,
@@ -144,6 +199,7 @@ describe('Редьюсер предложений', () => {
       nearbyOffers: [favorite, otherOffer],
       offerDetails: { ...fullOffer, isFavorite: true },
       favoriteOffers: [favorite],
+      favoriteRevision: 1,
     });
     expect(reducer(updated, action).favoriteOffers).toEqual([favorite]);
   });
@@ -158,14 +214,16 @@ describe('Редьюсер предложений', () => {
       offerDetails: { ...fullOffer, isFavorite: true },
       favoriteOffers: [favorite, otherFavorite],
     };
-    const action = toggleFavorite.fulfilled(offer, requestId, { offerId: offer.id, isFavorite: true });
+    const request = { offerId: offer.id, isFavorite: true };
+    const action = toggleFavorite.fulfilled(offer, requestId, request);
 
-    expect(reducer(state, action)).toEqual({
+    expect(reducer(reducer(state, toggleFavorite.pending(requestId, request)), action)).toEqual({
       ...state,
       offers: [offer, otherFavorite],
       nearbyOffers: [offer],
       offerDetails: fullOffer,
       favoriteOffers: [otherFavorite],
+      favoriteRevision: 1,
     });
   });
 });
@@ -222,7 +280,9 @@ describe('Селекторы предложений', () => {
     store.dispatch(changeSortType('rating'));
     expect(selectFavoriteOffersByCity(store.getState())).toBe(groups);
 
-    store.dispatch(toggleFavorite.fulfilled(cologneOffer, requestId, { offerId: cologneOffer.id, isFavorite: true }));
+    const request = { offerId: cologneOffer.id, isFavorite: true };
+    store.dispatch(toggleFavorite.pending(requestId, request));
+    store.dispatch(toggleFavorite.fulfilled(cologneOffer, requestId, request));
     expect(selectFavoriteOffersByCity(store.getState())).toEqual({ Paris: groups.Paris });
   });
 

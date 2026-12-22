@@ -2,7 +2,7 @@ import { useEffect, useReducer, type MouseEvent } from 'react';
 import { useParams, Navigate, useNavigate } from 'react-router-dom';
 import classNames from 'classnames';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
-import {fetchOfferDetails, fetchNearbyOffers, toggleFavorite, selectCurrentOfferId, selectIsOfferLoading, selectIsOfferNotFound, selectLimitedNearbyOffers, selectOfferDetails,} from '../../store/slices/offers-slice';
+import {fetchOfferDetails, fetchNearbyOffers, toggleFavorite, selectCurrentOfferId, selectIsFavoriteToggleDisabled, selectIsOfferLoading, selectIsOfferNotFound, selectLimitedNearbyOffers, selectOfferDetails,} from '../../store/slices/offers-slice';
 import { fetchReviews } from '../../store/slices/reviews-slice';
 import { selectReviews } from '../../store/review-selectors';
 import { selectAuthorizationStatus } from '../../store/user-selectors';
@@ -37,20 +37,30 @@ function OfferPage() : JSX.Element {
   const currentOfferId = useAppSelector(selectCurrentOfferId);
   const reviews = useAppSelector(selectReviews);
   const authorizationStatus = useAppSelector(selectAuthorizationStatus);
+  const isFavoriteToggleDisabled = useAppSelector((state) => !offerId || selectIsFavoriteToggleDisabled(state, offerId));
 
   useEffect(() => {
     if (!offerId) {
       return;
     }
 
-    const detailsRequest = dispatch(fetchOfferDetails(offerId));
-    const nearbyRequest = dispatch(fetchNearbyOffers(offerId));
-    const reviewsRequest = dispatch(fetchReviews(offerId));
+    let active = true;
+    const requests: { abort: () => void }[] = [];
+
+    // Let an immediate effect cleanup cancel the load before sending any requests.
+    queueMicrotask(() => {
+      if (active) {
+        requests.push(
+          dispatch(fetchOfferDetails(offerId)),
+          dispatch(fetchNearbyOffers(offerId)),
+          dispatch(fetchReviews(offerId)),
+        );
+      }
+    });
 
     return () => {
-      detailsRequest.abort();
-      nearbyRequest.abort();
-      reviewsRequest.abort();
+      active = false;
+      requests.forEach((request) => request.abort());
     };
   }, [offerId, dispatch, loadAttempt]);
 
@@ -120,7 +130,8 @@ function OfferPage() : JSX.Element {
                     'offer__bookmark-button--active': offerDetails.isFavorite,
                   })}
                   type="button"
-                  disabled={authorizationStatus === AuthorizationStatus.Unknown}
+                  disabled={authorizationStatus === AuthorizationStatus.Unknown ||
+                    (authorizationStatus === AuthorizationStatus.Authorized && isFavoriteToggleDisabled)}
                   onClick={handleFavoriteClick}
                 >
                   <svg className="offer__bookmark-icon" width="31" height="33">

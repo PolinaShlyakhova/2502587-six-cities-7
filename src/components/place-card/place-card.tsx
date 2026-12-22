@@ -2,7 +2,7 @@ import { memo, type MouseEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import classNames from 'classnames';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
-import { toggleFavorite } from '../../store/slices/offers-slice';
+import { selectIsFavoriteToggleDisabled, toggleFavorite } from '../../store/slices/offers-slice';
 import { selectAuthorizationStatus } from '../../store/user-selectors';
 import { getOfferUrl, AppRoute, AuthorizationStatus, PlaceCardVariant, RATING_PERCENT_PER_POINT } from '../../const';
 import type { Offer } from '../../types';
@@ -29,6 +29,7 @@ function PlaceCard({offer, variant = PlaceCardVariant.Cities, isActive = false, 
   const { width: imageWidth, height: imageHeight } = variant === PlaceCardVariant.Favorites ? CardImageSize.Favorites : CardImageSize.Standard;
 
   const authorizationStatus = useAppSelector(selectAuthorizationStatus);
+  const isFavoriteToggleDisabled = useAppSelector((state) => selectIsFavoriteToggleDisabled(state, offerId));
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
 
@@ -76,7 +77,8 @@ function PlaceCard({offer, variant = PlaceCardVariant.Cities, isActive = false, 
               'place-card__bookmark-button--active': isFavorite,
             })}
             type="button"
-            disabled={authorizationStatus === AuthorizationStatus.Unknown}
+            disabled={authorizationStatus === AuthorizationStatus.Unknown ||
+              (authorizationStatus === AuthorizationStatus.Authorized && isFavoriteToggleDisabled)}
             onClick={handleFavoriteClick}
           >
             <svg className="place-card__bookmark-icon" width="18" height="19">

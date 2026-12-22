@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Navigate, Routes, Route } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
-import { fetchFavorites, fetchOffers } from '../../store/slices/offers-slice';
+import { fetchFavorites } from '../../store/slices/offers-slice';
 import { checkAuthorization } from '../../store/slices/user-slice';
 import { selectUser } from '../../store/user-selectors';
 import MainPage from '../main-page/main-page';
@@ -14,18 +14,17 @@ import { AppRoute } from '../../const';
 
 function App(): JSX.Element {
   const dispatch = useAppDispatch();
-  const userEmail = useAppSelector(selectUser)?.email;
+  const user = useAppSelector(selectUser);
 
   useEffect(() => {
-    dispatch(fetchOffers());
     dispatch(checkAuthorization());
   }, [dispatch]);
 
   useEffect(() => {
-    if (userEmail) {
+    if (user) {
       dispatch(fetchFavorites());
     }
-  }, [dispatch, userEmail]);
+  }, [dispatch, user]);
 
   return (
     <Routes>
