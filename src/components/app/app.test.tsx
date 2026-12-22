@@ -522,7 +522,7 @@ describe('Взаимодействие со страницами приложе�
     expect(await screen.findByRole('heading', { name: 'Cities' })).toBeInTheDocument();
     expect(screen.getByTestId('router-location').textContent).toBe(AppRoute.Main);
     expect(localStorage.getItem(TOKEN_KEY)).toBe(token);
-    expect(apiMock.history.post[0].baseURL).toBe('https://16.design.htmlacademy.pro/six-cities');
+    expect(apiMock.history.post[0].baseURL).toBe('https://14.design.htmlacademy.pro/six-cities');
     expect(apiMock.history.post[0].headers?.['Content-Type']).toBe('application/json');
     expect(JSON.parse(apiMock.history.post[0].data as string)).toEqual({ email: user.email, password });
 
